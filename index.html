@@ -1098,7 +1098,8 @@
       const ROWS_PER_PAGE = 50;
 
       const CATEGORIES = [
-        { id: 'bangla', label: 'Bangla', query: '(bangla OR bengali) AND mediatype:(audio)' },
+        { id: 'bangla', label: 'Bangla', query: '(bangla OR bengali) AND mediatype:(audio) AND NOT (gojol OR nasheed OR waz OR quran OR islamic OR hamd OR naat OR lecture OR aqeedah)' },
+        { id: 'gojol', label: 'Gojol', query: '(gojol OR nasheed) AND mediatype:(audio)' },
         { id: 'hindi', label: 'Hindi', query: '(hindi) AND mediatype:(audio)' },
         { id: 'english', label: 'English', query: '(english) AND mediatype:(audio)' },
         { id: 'arabic', label: 'Arabic', query: '(arabic) AND mediatype:(audio)' },
