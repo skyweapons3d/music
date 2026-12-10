@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Asmaul Music — Free Internet Archive Audio Streaming</title>
+  <title>World Music — Free Internet Archive Audio Streaming</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -944,7 +944,7 @@
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <button type="button" class="brand" id="brand-btn" aria-label="Asmaul Music Home">
+      <button type="button" class="brand" id="brand-btn" aria-label="World Music Home">
         <span class="brand-icon" aria-hidden="true">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 18V5l12-2v13"></path>
@@ -953,7 +953,7 @@
           </svg>
         </span>
         <span class="brand-text">
-          <span class="brand-name">Asmaul Music</span>
+          <span class="brand-name">World Music</span>
           <span class="brand-sub">Open World Audio Archive</span>
         </span>
       </button>
@@ -1030,7 +1030,7 @@
         </div>
         <div class="player-meta">
           <div class="player-title" id="player-title">Select a track to play</div>
-          <div class="player-artist" id="player-artist">Asmaul Music</div>
+          <div class="player-artist" id="player-artist">World Music</div>
         </div>
       </div>
 
@@ -1849,7 +1849,7 @@
           navigator.mediaSession.metadata = new MediaMetadata({
             title: state.currentTrack.title,
             artist: state.currentTrack.creator || 'Internet Archive',
-            album: 'Asmaul Music'
+            album: 'World Music'
           });
         } catch (_) {}
       }
@@ -2076,5 +2076,364 @@
       fetchTracks(false);
     })();
   </script>
+  <!-- Fullscreen player: tap the bottom bar to open; swipe sideways for lyrics -->
+  <style>
+    .player-bar { cursor: pointer; }
+    .player-art { background-size: cover; background-position: center; }
+    #fs-player {
+      position: fixed; inset: 0; z-index: 200;
+      background: #0a0f0d; color: #eafff3;
+      transform: translateY(102%); transition: transform .35s ease;
+      display: flex; flex-direction: column; overflow: hidden;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    #fs-player.open { transform: translateY(0); }
+    #fs-bg {
+      position: absolute; inset: -40px; background-size: cover; background-position: center;
+      filter: blur(48px) brightness(.45); opacity: .8; pointer-events: none;
+    }
+    .fs-top {
+      position: relative; display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px 6px;
+    }
+    .fs-top .fs-now { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+    .fs-icon-btn {
+      width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.06); color: #eafff3; font-size: 18px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fs-panels { position: relative; flex: 1; overflow: hidden; }
+    .fs-track {
+      display: flex; width: 200%; height: 100%;
+      transition: transform .35s ease;
+    }
+    .fs-panel {
+      width: 50%; height: 100%; padding: 10px 22px 18px;
+      display: flex; flex-direction: column; align-items: center; box-sizing: border-box;
+    }
+    .fs-art-wrap {
+      width: min(78vw, 340px); aspect-ratio: 1; border-radius: 20px; overflow: hidden;
+      background: linear-gradient(145deg, #123528, #0d1f18);
+      box-shadow: 0 24px 60px rgba(0,0,0,.55);
+      display: flex; align-items: center; justify-content: center; margin-top: 8px;
+    }
+    .fs-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .fs-art-wrap .fs-art-fallback { font-size: 84px; opacity: .5; }
+    .fs-title {
+      margin-top: 22px; font-size: 21px; font-weight: 700; text-align: center;
+      max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .fs-artist { margin-top: 5px; font-size: 15px; opacity: .72; text-align: center; max-width: 92%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fs-seek-row { width: 100%; max-width: 520px; display: flex; align-items: center; gap: 10px; margin-top: 20px; }
+    .fs-time { font-size: 12px; opacity: .75; min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; }
+    #fs-seek { flex: 1; accent-color: #1ed760; height: 28px; }
+    .fs-controls {
+      display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px;
+    }
+    .fs-ctrl {
+      width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
+      background: rgba(255,255,255,.08); color: #eafff3; font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fs-ctrl:active { background: rgba(255,255,255,.18); }
+    #fs-play {
+      width: 74px; height: 74px; background: #1ed760; color: #06240f; font-size: 30px;
+      box-shadow: 0 10px 30px rgba(30,215,96,.35);
+    }
+    .fs-dots { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
+    .fs-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.3); }
+    .fs-dot.active { background: #1ed760; }
+    .fs-hint { font-size: 12px; opacity: .55; margin-top: 8px; }
+    .fs-lyrics-head { font-size: 16px; font-weight: 700; text-align: center; margin: 6px 0 4px;
+      max-width: 94%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fs-lyrics-sub { font-size: 13px; opacity: .65; margin-bottom: 10px; }
+    #fs-lyrics {
+      flex: 1; width: 100%; max-width: 560px; overflow-y: auto; padding: 12px 6px 40px;
+      text-align: center; scrollbar-width: none;
+    }
+    #fs-lyrics::-webkit-scrollbar { display: none; }
+    .fs-line {
+      font-size: 17px; line-height: 1.55; padding: 7px 10px; opacity: .45;
+      transition: opacity .25s ease, transform .25s ease; border-radius: 10px;
+    }
+    .fs-line.active { opacity: 1; color: #1ed760; font-weight: 700; transform: scale(1.04); }
+    .fs-lyrics-msg { opacity: .65; font-size: 15px; padding: 30px 16px; line-height: 1.6; }
+  </style>
+
+  <div id="fs-player" aria-hidden="true">
+    <div id="fs-bg"></div>
+    <div class="fs-top">
+      <button type="button" class="fs-icon-btn" id="fs-close" aria-label="Close fullscreen player">&#8964;</button>
+      <div class="fs-now">Now Playing</div>
+      <button type="button" class="fs-icon-btn" id="fs-lyrics-btn" aria-label="Show lyrics" style="font-size:15px;font-weight:700;">Aa</button>
+    </div>
+    <div class="fs-panels" id="fs-panels">
+      <div class="fs-track" id="fs-track">
+        <section class="fs-panel" aria-label="Player">
+          <div class="fs-art-wrap">
+            <img id="fs-art" alt="Song artwork">
+            <div class="fs-art-fallback" id="fs-art-fallback">&#9835;</div>
+          </div>
+          <div class="fs-title" id="fs-title">Select a track to play</div>
+          <div class="fs-artist" id="fs-artist">World Music</div>
+          <div class="fs-seek-row">
+            <span class="fs-time" id="fs-cur">0:00</span>
+            <input type="range" id="fs-seek" min="0" max="1000" value="0" aria-label="Seek">
+            <span class="fs-time" id="fs-dur">0:00</span>
+          </div>
+          <div class="fs-controls">
+            <button type="button" class="fs-ctrl" id="fs-prev" aria-label="Previous track" style="font-size:19px;">&#9198;</button>
+            <button type="button" class="fs-ctrl" id="fs-back10" aria-label="Back 10 seconds">&#8634;10</button>
+            <button type="button" class="fs-ctrl" id="fs-play" aria-label="Play or pause">&#9654;</button>
+            <button type="button" class="fs-ctrl" id="fs-fwd10" aria-label="Forward 10 seconds">10&#8635;</button>
+            <button type="button" class="fs-ctrl" id="fs-next" aria-label="Next track" style="font-size:19px;">&#9197;</button>
+          </div>
+          <div class="fs-dots"><span class="fs-dot active" id="fs-dot-0"></span><span class="fs-dot" id="fs-dot-1"></span></div>
+          <div class="fs-hint">Swipe sideways for lyrics</div>
+        </section>
+        <section class="fs-panel" aria-label="Lyrics">
+          <div class="fs-lyrics-head" id="fs-lyrics-title">Lyrics</div>
+          <div class="fs-lyrics-sub">Swipe back for player</div>
+          <div id="fs-lyrics"><div class="fs-lyrics-msg">Play a song to see its lyrics here.</div></div>
+          <div class="fs-dots"><span class="fs-dot" id="fs-dot-2"></span><span class="fs-dot active" id="fs-dot-3"></span></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const audio = document.getElementById('audio-el');
+      const bar = document.querySelector('.player-bar');
+      const miniTitle = document.getElementById('player-title');
+      const miniArtist = document.getElementById('player-artist');
+      const fs = document.getElementById('fs-player');
+      const fsBg = document.getElementById('fs-bg');
+      const fsArt = document.getElementById('fs-art');
+      const fsArtFallback = document.getElementById('fs-art-fallback');
+      const fsTitle = document.getElementById('fs-title');
+      const fsArtist = document.getElementById('fs-artist');
+      const fsSeek = document.getElementById('fs-seek');
+      const fsCur = document.getElementById('fs-cur');
+      const fsDur = document.getElementById('fs-dur');
+      const fsPlay = document.getElementById('fs-play');
+      const fsTrack = document.getElementById('fs-track');
+      const lyricsBox = document.getElementById('fs-lyrics');
+      const lyricsTitle = document.getElementById('fs-lyrics-title');
+
+      let panel = 0;
+      let seeking = false;
+      let lyricLines = []; // {time, text, el}
+      let lyricsForTitle = '';
+
+      function fmt(s) {
+        if (!isFinite(s) || s < 0) s = 0;
+        const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+        return m + ':' + String(sec).padStart(2, '0');
+      }
+      function currentIdentifier() {
+        const card = document.querySelector('.track-card.is-playing, .track-card.is-paused');
+        return card ? card.dataset.identifier : null;
+      }
+      function setPanel(p) {
+        panel = p;
+        fsTrack.style.transform = p === 1 ? 'translateX(-50%)' : 'translateX(0)';
+      }
+      function openFs() {
+        fs.classList.add('open');
+        fs.setAttribute('aria-hidden', 'false');
+        syncTrack();
+        if (fs.requestFullscreen) fs.requestFullscreen().catch(() => {});
+      }
+      function closeFs() {
+        fs.classList.remove('open');
+        fs.setAttribute('aria-hidden', 'true');
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      }
+
+      bar.addEventListener('click', (e) => {
+        if (e.target.closest('button, input, a')) return;
+        openFs();
+      });
+      document.getElementById('fs-close').addEventListener('click', closeFs);
+      document.getElementById('fs-lyrics-btn').addEventListener('click', () => setPanel(panel === 1 ? 0 : 1));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && fs.classList.contains('open')) closeFs();
+      });
+
+      fsPlay.addEventListener('click', () => {
+        document.getElementById('play-pause-btn').click();
+      });
+      document.getElementById('fs-prev').addEventListener('click', () => document.getElementById('prev-btn').click());
+      document.getElementById('fs-next').addEventListener('click', () => document.getElementById('next-btn').click());
+      document.getElementById('fs-back10').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 10); });
+      document.getElementById('fs-fwd10').addEventListener('click', () => {
+        const d = isFinite(audio.duration) ? audio.duration : audio.currentTime + 10;
+        audio.currentTime = Math.min(d, audio.currentTime + 10);
+      });
+      fsSeek.addEventListener('input', () => {
+        seeking = true;
+        if (isFinite(audio.duration) && audio.duration > 0) {
+          fsCur.textContent = fmt((fsSeek.value / 1000) * audio.duration);
+        }
+      });
+      fsSeek.addEventListener('change', () => {
+        if (isFinite(audio.duration) && audio.duration > 0) {
+          audio.currentTime = (fsSeek.value / 1000) * audio.duration;
+        }
+        seeking = false;
+      });
+
+      // Sideways swipe switches between player and lyrics panels
+      let touchX = null, touchY = null;
+      const panels = document.getElementById('fs-panels');
+      panels.addEventListener('touchstart', (e) => {
+        touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
+      }, { passive: true });
+      panels.addEventListener('touchend', (e) => {
+        if (touchX === null) return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        const dy = e.changedTouches[0].clientY - touchY;
+        touchX = touchY = null;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0 && panel === 0) setPanel(1);
+          else if (dx > 0 && panel === 1) setPanel(0);
+        }
+      }, { passive: true });
+
+      function syncPlayIcon() {
+        fsPlay.innerHTML = (!audio.paused && !audio.ended) ? '&#10073;&#10073;' : '&#9654;';
+      }
+      audio.addEventListener('play', syncPlayIcon);
+      audio.addEventListener('pause', syncPlayIcon);
+      audio.addEventListener('ended', syncPlayIcon);
+      audio.addEventListener('timeupdate', () => {
+        fsCur.textContent = fmt(audio.currentTime);
+        fsDur.textContent = fmt(audio.duration);
+        if (!seeking && isFinite(audio.duration) && audio.duration > 0) {
+          fsSeek.value = Math.round((audio.currentTime / audio.duration) * 1000);
+        }
+        highlightLyric(audio.currentTime);
+      });
+      audio.addEventListener('loadedmetadata', () => { fsDur.textContent = fmt(audio.duration); });
+
+      function cleanForSearch(t) {
+        return t.replace(/_/g, ' ')
+          .replace(/\.(mp3|ogg|m4a|wav|flac)$/i, '')
+          .replace(/[\[(][^\])]*[\])]/g, ' ')
+          .replace(/\b(album|official|audio|video|full|song|songs|music|hd|hq)\b/gi, ' ')
+          .replace(/\s+/g, ' ').trim();
+      }
+
+      async function loadLyrics(title, artist) {
+        if (lyricsForTitle === title) return;
+        lyricsForTitle = title;
+        lyricLines = [];
+        lyricsTitle.textContent = title;
+        lyricsBox.innerHTML = '<div class="fs-lyrics-msg">Searching lyrics…</div>';
+        const qTitle = cleanForSearch(title);
+        const qArtist = artist && artist !== 'Internet Archive Audio' ? cleanForSearch(artist) : '';
+        const urls = [
+          'https://lrclib.net/api/search?track_name=' + encodeURIComponent(qTitle) +
+            (qArtist ? '&artist_name=' + encodeURIComponent(qArtist) : ''),
+          'https://lrclib.net/api/search?q=' + encodeURIComponent(qTitle + (qArtist ? ' ' + qArtist : ''))
+        ];
+        let found = null;
+        for (const url of urls) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) continue;
+            const data = await res.json();
+            if (Array.isArray(data) && data.length) {
+              found = data.find(d => d.syncedLyrics) || data.find(d => d.plainLyrics) || null;
+              if (found) break;
+            }
+          } catch (_) { /* try next */ }
+        }
+        if (lyricsForTitle !== title) return; // track changed meanwhile
+        if (!found) {
+          lyricsBox.innerHTML = '<div class="fs-lyrics-msg">Lyrics are not available for this song yet.<br>Lyrics work best for popular English and international songs.</div>';
+          return;
+        }
+        if (found.syncedLyrics) {
+          const lines = [];
+          found.syncedLyrics.split('\n').forEach(raw => {
+            const m = raw.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);
+            if (m) lines.push({ time: (+m[1]) * 60 + (+m[2]), text: m[3] || '♪' });
+          });
+          if (lines.length) {
+            lyricsBox.innerHTML = '';
+            lyricLines = lines.map(l => {
+              const el = document.createElement('div');
+              el.className = 'fs-line';
+              el.textContent = l.text;
+              lyricsBox.appendChild(el);
+              return { time: l.time, el };
+            });
+            return;
+          }
+        }
+        if (found.plainLyrics) {
+          lyricsBox.innerHTML = '';
+          found.plainLyrics.split('\n').forEach(text => {
+            const el = document.createElement('div');
+            el.className = 'fs-line';
+            el.style.opacity = '.85';
+            el.textContent = text || ' ';
+            lyricsBox.appendChild(el);
+          });
+          return;
+        }
+        lyricsBox.innerHTML = '<div class="fs-lyrics-msg">Lyrics are not available for this song yet.</div>';
+      }
+
+      let activeLyricIdx = -1;
+      function highlightLyric(t) {
+        if (!lyricLines.length) return;
+        let idx = -1;
+        for (let i = 0; i < lyricLines.length; i++) {
+          if (lyricLines[i].time <= t) idx = i; else break;
+        }
+        if (idx === activeLyricIdx) return;
+        if (activeLyricIdx >= 0 && lyricLines[activeLyricIdx]) {
+          lyricLines[activeLyricIdx].el.classList.remove('active');
+        }
+        activeLyricIdx = idx;
+        if (idx >= 0) {
+          const el = lyricLines[idx].el;
+          el.classList.add('active');
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+
+      function syncTrack() {
+        const title = miniTitle.textContent.trim();
+        const artist = miniArtist.textContent.trim();
+        fsTitle.textContent = title;
+        fsArtist.textContent = artist;
+        syncPlayIcon();
+        const id = currentIdentifier();
+        if (id && title !== 'Select a track to play') {
+          const imgUrl = 'https://archive.org/services/img/' + encodeURIComponent(id);
+          fsArt.style.display = 'none';
+          fsArtFallback.style.display = 'block';
+          fsArt.onload = () => { fsArt.style.display = 'block'; fsArtFallback.style.display = 'none'; };
+          fsArt.onerror = () => { fsArt.style.display = 'none'; fsArtFallback.style.display = 'block'; };
+          fsArt.src = imgUrl;
+          fsBg.style.backgroundImage = 'url("' + imgUrl + '")';
+          const miniArt = document.querySelector('.player-art');
+          if (miniArt) miniArt.style.backgroundImage = 'url("' + imgUrl + '")';
+          loadLyrics(title, artist);
+        }
+      }
+
+      // Refresh artwork/lyrics whenever the mini player title changes (new track)
+      new MutationObserver(() => { activeLyricIdx = -1; syncTrack(); })
+        .observe(miniTitle, { childList: true, characterData: true, subtree: true });
+    })();
+  </script>
 </body>
+
 </html>
