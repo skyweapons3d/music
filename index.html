@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Asmaul Music — Free Internet Archive Audio Streaming</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #090c12;
+      --bg-elevated: #111622;
+      --bg-card: #151c2b;
+      --bg-card-hover: #1b2437;
+      --bg-active: #162925;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #10b981;
+      --accent-bright: #34d399;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --accent-glow: rgba(16, 185, 129, 0.28);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --player-height: 112px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      color-scheme: dark;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background:
+        radial-gradient(1200px 500px at 15% -10%, rgba(16, 185, 129, 0.12), transparent 60%),
+        radial-gradient(900px 450px at 90% 0%, rgba(56, 189, 248, 0.08), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(var(--player-height) + env(safe-area-inset-bottom, 0px) + 24px);
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 12, 18, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: none;
+      border: none;
+      padding: 4px 6px 4px 0;
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      min-height: 44px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #059669);
+      display: grid;
+      place-items: center;
+      color: #04130d;
+      box-shadow: 0 6px 20px var(--accent-glow);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-name {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .search-form {
+      flex: 1 1 320px;
+      max-width: 520px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      color: var(--text-dim);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .search-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 42px 10px 42px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-dim);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      background: var(--bg-card);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      display: none;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .search-clear.visible {
+      display: grid;
+    }
+
+    .search-clear:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .search-btn {
+      min-height: 46px;
+      padding: 0 18px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--accent);
+      color: #03150e;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .search-btn:hover {
+      background: var(--accent-bright);
+    }
+
+    .search-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Main Container */
+    .main-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 28px;
+    }
+
+    /* Category Chips */
+    .categories-section {
+      margin-bottom: 20px;
+    }
+
+    .categories-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+
+    .section-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media (max-width: 680px) {
+      .chips-wrap {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 8px;
+        margin-bottom: -4px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border-strong) transparent;
+      }
+    }
+
+    .chip {
+      min-height: 42px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+      color: var(--text);
+    }
+
+    .chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #03150e;
+      font-weight: 700;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    /* Status / Count Bar */
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .status-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .count-pill {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--accent-bright);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(16, 185, 129, 0.28);
+    }
+
+    .status-hint {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Track List */
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .track-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .track-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .track-card.is-playing {
+      background: var(--bg-active);
+      border-color: rgba(16, 185, 129, 0.48);
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.16);
+    }
+
+    .track-card.is-unavailable {
+      opacity: 0.72;
+    }
+
+    .track-main {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .track-index {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .track-card.is-playing .track-index {
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+    }
+
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+    }
+
+    .eq-bars span {
+      width: 3px;
+      background: var(--accent-bright);
+      border-radius: 2px;
+      animation: eq 0.9s ease-in-out infinite;
+    }
+
+    .eq-bars span:nth-child(1) { height: 6px; animation-delay: 0s; }
+    .eq-bars span:nth-child(2) { height: 13px; animation-delay: 0.2s; }
+    .eq-bars span:nth-child(3) { height: 9px; animation-delay: 0.4s; }
+
+    .track-card.is-paused .eq-bars span {
+      animation-play-state: paused;
+    }
+
+    @keyframes eq {
+      0%, 100% { transform: scaleY(0.45); }
+      50% { transform: scaleY(1); }
+    }
+
+    .track-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .track-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .track-card.is-playing .track-title {
+      color: var(--accent-bright);
+    }
+
+    .track-meta {
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .track-creator {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .track-downloads {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .no-audio-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--warn);
+      background: var(--warn-soft);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .track-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-action {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-action:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-action:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-play {
+      background: var(--accent-soft);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: var(--accent-bright);
+    }
+
+    .btn-play:hover:not(:disabled) {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #03150e;
+    }
+
+    .track-card.is-playing .btn-play {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #03150e;
+    }
+
+    @media (max-width: 600px) {
+      .track-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px;
+      }
+
+      .track-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .btn-action {
+        width: 100%;
+      }
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.18);
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .spinner-lg {
+      width: 36px;
+      height: 36px;
+      border-width: 3px;
+      color: var(--accent-bright);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* States (Loading / Empty / Error) */
+    .state-box {
+      padding: 48px 20px;
+      text-align: center;
+      background: var(--bg-elevated);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .state-box h3 {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--text);
+    }
+
+    .state-box p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      max-width: 440px;
+    }
+
+    .retry-btn {
+      margin-top: 6px;
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #03150e;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Load More */
+    .load-more-wrap {
+      margin-top: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .load-more-btn {
+      min-height: 48px;
+      min-width: 210px;
+      padding: 0 24px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.16s ease;
+    }
+
+    .load-more-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+    }
+
+    .load-more-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Footer */
+    .site-footer {
+      margin-top: 32px;
+      padding: 18px 0 8px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--player-height) + 16px);
+      transform: translateX(-50%) translateY(16px);
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 60;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Fixed Bottom Audio Player */
+    .player-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      background: rgba(13, 18, 28, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border-strong);
+      padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.45);
+    }
+
+    .player-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(180px, 1.2fr) minmax(280px, 2fr) minmax(150px, 0.85fr);
+      align-items: center;
+      gap: 16px;
+    }
+
+    .player-track {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .player-art {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.16));
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: grid;
+      place-items: center;
+      color: var(--accent-bright);
+      flex-shrink: 0;
+    }
+
+    .player-meta {
+      min-width: 0;
+    }
+
+    .player-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-artist {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ctrl-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .ctrl-btn:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .ctrl-play {
+      width: 48px;
+      height: 48px;
+      background: var(--accent);
+      color: #03150e;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .ctrl-play:hover:not(:disabled) {
+      background: var(--accent-bright);
+    }
+
+    .seek-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .time-label {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      min-width: 40px;
+      text-align: center;
+      user-select: none;
+    }
+
+    .range-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      background: transparent;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .range-slider:focus {
+      outline: none;
+    }
+
+    .range-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--accent) 0%,
+        var(--accent) var(--progress, 0%),
+        rgba(255, 255, 255, 0.14) var(--progress, 0%),
+        rgba(255, 255, 255, 0.14) 100%
+      );
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 2px solid var(--accent);
+      margin-top: -5px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease;
+    }
+
+    .range-slider:hover::-webkit-slider-thumb {
+      transform: scale(1.15);
+    }
+
+    .range-slider::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .range-slider::-moz-range-progress {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .range-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 2px solid var(--accent);
+    }
+
+    .player-volume {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .volume-slider {
+      max-width: 110px;
+    }
+
+    @media (max-width: 820px) {
+      :root {
+        --player-height: 146px;
+      }
+
+      .player-inner {
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+          "track controls"
+          "seek volume";
+        gap: 6px 12px;
+      }
+
+      .player-track {
+        grid-area: track;
+      }
+
+      .player-center {
+        display: contents;
+      }
+
+      .player-controls {
+        grid-area: controls;
+        gap: 4px;
+      }
+
+      .seek-row {
+        grid-area: seek;
+      }
+
+      .player-volume {
+        grid-area: volume;
+      }
+
+      .volume-slider {
+        width: 78px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .player-art {
+        display: none;
+      }
+
+      .volume-slider {
+        width: 64px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <button type="button" class="brand" id="brand-btn" aria-label="Asmaul Music Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Asmaul Music</span>
+          <span class="brand-sub">Open World Audio Archive</span>
+        </span>
+      </button>
+
+      <form class="search-form" id="search-form" role="search">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="Search songs, artists, albums..."
+            aria-label="Search Internet Archive audio"
+            autocomplete="off"
+          />
+          <button type="button" id="search-clear" class="search-clear" aria-label="Clear search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <button type="submit" class="search-btn">Search</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <section class="categories-section" aria-label="Languages and countries">
+      <div class="categories-header">
+        <span class="section-label">Browse by Language &amp; Country</span>
+      </div>
+      <div class="chips-wrap" id="category-chips"></div>
+    </section>
+
+    <section class="status-bar" aria-live="polite">
+      <div class="status-title">
+        <span id="active-heading">Bangla</span>
+        <span class="count-pill" id="result-count">Loading...</span>
+      </div>
+      <div class="status-hint" id="queue-hint">Tap Play on any track to stream</div>
+    </section>
+
+    <section id="track-container" aria-label="Track list"></section>
+
+    <div class="load-more-wrap" id="load-more-wrap" hidden>
+      <button type="button" class="load-more-btn" id="load-more-btn">Load more</button>
+    </div>
+
+    <footer class="site-footer">
+      Songs stream from the Internet Archive free audio collection.
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Single persistent audio element for continuous & screen-off playback -->
+  <audio id="audio-el" preload="auto" playsinline></audio>
+
+  <aside class="player-bar" aria-label="Audio player">
+    <div class="player-inner">
+      <div class="player-track">
+        <div class="player-art" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </div>
+        <div class="player-meta">
+          <div class="player-title" id="player-title">Select a track to play</div>
+          <div class="player-artist" id="player-artist">Asmaul Music</div>
+        </div>
+      </div>
+
+      <div class="player-center">
+        <div class="player-controls">
+          <button type="button" class="ctrl-btn" id="prev-btn" aria-label="Previous track" title="Previous">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+            </svg>
+          </button>
+          <button type="button" class="ctrl-btn ctrl-play" id="play-pause-btn" aria-label="Play or Pause" title="Play / Pause">
+            <svg id="play-pause-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+          </button>
+          <button type="button" class="ctrl-btn" id="next-btn" aria-label="Next track" title="Next">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="seek-row">
+          <span class="time-label" id="current-time">0:00</span>
+          <input
+            type="range"
+            id="seek-bar"
+            class="range-slider"
+            min="0"
+            max="100"
+            value="0"
+            step="0.1"
+            aria-label="Seek audio position"
+          />
+          <span class="time-label" id="total-time">0:00</span>
+        </div>
+      </div>
+
+      <div class="player-volume">
+        <button type="button" class="ctrl-btn" id="mute-btn" aria-label="Mute or unmute" title="Volume">
+          <svg id="volume-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <input
+          type="range"
+          id="volume-bar"
+          class="range-slider volume-slider"
+          min="0"
+          max="1"
+          step="0.02"
+          value="0.9"
+          aria-label="Volume"
+        />
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const ROWS_PER_PAGE = 50;
+
+      const CATEGORIES = [
+        { id: 'bangla', label: 'Bangla', query: '(bangla OR bengali) AND mediatype:(audio)' },
+        { id: 'hindi', label: 'Hindi', query: '(hindi) AND mediatype:(audio)' },
+        { id: 'english', label: 'English', query: '(english) AND mediatype:(audio)' },
+        { id: 'arabic', label: 'Arabic', query: '(arabic) AND mediatype:(audio)' },
+        { id: 'urdu', label: 'Urdu', query: '(urdu) AND mediatype:(audio)' },
+        { id: 'tamil', label: 'Tamil', query: '(tamil) AND mediatype:(audio)' },
+        { id: 'telugu', label: 'Telugu', query: '(telugu) AND mediatype:(audio)' },
+        { id: 'punjabi', label: 'Punjabi', query: '(punjabi) AND mediatype:(audio)' },
+        { id: 'spanish', label: 'Spanish', query: '(spanish) AND mediatype:(audio)' },
+        { id: 'french', label: 'French', query: '(french) AND mediatype:(audio)' },
+        { id: 'german', label: 'German', query: '(german) AND mediatype:(audio)' },
+        { id: 'italian', label: 'Italian', query: '(italian) AND mediatype:(audio)' },
+        { id: 'portuguese', label: 'Portuguese', query: '(portuguese) AND mediatype:(audio)' },
+        { id: 'russian', label: 'Russian', query: '(russian) AND mediatype:(audio)' },
+        { id: 'japanese', label: 'Japanese', query: '(japanese) AND mediatype:(audio)' },
+        { id: 'korean', label: 'Korean', query: '(korean) AND mediatype:(audio)' },
+        { id: 'chinese', label: 'Chinese', query: '(chinese OR mandarin) AND mediatype:(audio)' },
+        { id: 'turkish', label: 'Turkish', query: '(turkish) AND mediatype:(audio)' },
+        { id: 'persian', label: 'Persian', query: '(persian OR farsi) AND mediatype:(audio)' },
+        { id: 'indonesian', label: 'Indonesian', query: '(indonesian) AND mediatype:(audio)' },
+        { id: 'malay', label: 'Malay', query: '(malay) AND mediatype:(audio)' },
+        { id: 'thai', label: 'Thai', query: '(thai) AND mediatype:(audio)' },
+        { id: 'vietnamese', label: 'Vietnamese', query: '(vietnamese) AND mediatype:(audio)' },
+        { id: 'nepali', label: 'Nepali', query: '(nepali) AND mediatype:(audio)' },
+        { id: 'sinhala', label: 'Sinhala', query: '(sinhala OR sinhalese) AND mediatype:(audio)' }
+      ];
+
+      // DOM elements
+      const brandBtn = document.getElementById('brand-btn');
+      const searchForm = document.getElementById('search-form');
+      const searchInput = document.getElementById('search-input');
+      const searchClear = document.getElementById('search-clear');
+      const chipsWrap = document.getElementById('category-chips');
+      const activeHeading = document.getElementById('active-heading');
+      const resultCountEl = document.getElementById('result-count');
+      const queueHintEl = document.getElementById('queue-hint');
+      const trackContainer = document.getElementById('track-container');
+      const loadMoreWrap = document.getElementById('load-more-wrap');
+      const loadMoreBtn = document.getElementById('load-more-btn');
+      const toastEl = document.getElementById('toast');
+
+      // Player DOM elements
+      const audio = document.getElementById('audio-el');
+      const playerTitle = document.getElementById('player-title');
+      const playerArtist = document.getElementById('player-artist');
+      const prevBtn = document.getElementById('prev-btn');
+      const playPauseBtn = document.getElementById('play-pause-btn');
+      const playPauseIcon = document.getElementById('play-pause-icon');
+      const nextBtn = document.getElementById('next-btn');
+      const seekBar = document.getElementById('seek-bar');
+      const currentTimeEl = document.getElementById('current-time');
+      const totalTimeEl = document.getElementById('total-time');
+      const muteBtn = document.getElementById('mute-btn');
+      const volumeIcon = document.getElementById('volume-icon');
+      const volumeBar = document.getElementById('volume-bar');
+
+      // Application state
+      const state = {
+        mode: 'category', // 'category' | 'search'
+        activeCategoryId: 'bangla',
+        searchTerms: '',
+        query: CATEGORIES[0].query,
+        label: CATEGORIES[0].label,
+        page: 1,
+        numFound: 0,
+        tracks: [],
+        loadingList: false,
+        loadingMore: false,
+        listError: null,
+        listAbortController: null,
+        currentTrack: null, // { identifier, title, creator, url }
+        resolvingPlayId: null,
+        playRequestSeq: 0,
+        isSeeking: false,
+        lastNonZeroVolume: 0.9
+      };
+
+      // Cache resolved metadata per identifier:
+      // value: { status: 'ready', url, filename } | { status: 'none' }
+      const metadataCache = new Map();
+      const inFlightMetadata = new Map();
+      let toastTimer = null;
+
+      // Helpers
+      function normalizeField(val) {
+        if (Array.isArray(val)) {
+          return val.map(v => String(v || '').trim()).filter(Boolean).join(', ');
+        }
+        return typeof val === 'string' ? val.trim() : (val != null ? String(val).trim() : '');
+      }
+
+      function formatNumber(n) {
+        return Number(n || 0).toLocaleString('en-US');
+      }
+
+      function formatTime(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+        const total = Math.floor(seconds);
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const ss = String(s).padStart(2, '0');
+        if (h > 0) {
+          return `${h}:${String(m).padStart(2, '0')}:${ss}`;
+        }
+        return `${m}:${ss}`;
+      }
+
+      function setSliderProgress(el, ratio) {
+        const pct = Math.max(0, Math.min(100, (ratio || 0) * 100));
+        el.style.setProperty('--progress', `${pct}%`);
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('visible');
+        }, 2800);
+      }
+
+      function buildSearchUrl(query, page) {
+        const params = new URLSearchParams();
+        params.set('q', query);
+        params.append('fl[]', 'identifier');
+        params.append('fl[]', 'title');
+        params.append('fl[]', 'creator');
+        params.append('fl[]', 'downloads');
+        params.set('rows', String(ROWS_PER_PAGE));
+        params.set('page', String(page));
+        params.set('output', 'json');
+        return `https://archive.org/advancedsearch.php?${params.toString()}`;
+      }
+
+      function buildStreamUrl(identifier, filename) {
+        const encodedId = encodeURIComponent(identifier);
+        const encodedPath = filename.split('/').map(encodeURIComponent).join('/');
+        return `https://archive.org/download/${encodedId}/${encodedPath}`;
+      }
+
+      function pickAudioFile(files) {
+        if (!Array.isArray(files)) return null;
+        const exts = ['.mp3', '.ogg', '.m4a'];
+        for (const ext of exts) {
+          const match = files.find(
+            f => f && typeof f.name === 'string' && f.name.toLowerCase().endsWith(ext)
+          );
+          if (match) return match.name;
+        }
+        return null;
+      }
+
+      async function resolveTrackAudio(identifier) {
+        if (metadataCache.has(identifier)) {
+          return metadataCache.get(identifier);
+        }
+        if (inFlightMetadata.has(identifier)) {
+          return inFlightMetadata.get(identifier);
+        }
+
+        const promise = (async () => {
+          const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
+          if (!res.ok) {
+            throw new Error(`Metadata HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const filename = pickAudioFile(data && data.files);
+          if (!filename) {
+            const result = { status: 'none' };
+            metadataCache.set(identifier, result);
+            return result;
+          }
+          const result = {
+            status: 'ready',
+            filename,
+            url: buildStreamUrl(identifier, filename)
+          };
+          metadataCache.set(identifier, result);
+          return result;
+        })();
+
+        inFlightMetadata.set(identifier, promise);
+        try {
+          return await promise;
+        } finally {
+          inFlightMetadata.delete(identifier);
+        }
+      }
+
+      // Render Category Chips
+      function renderChips() {
+        const frag = document.createDocumentFragment();
+        for (const cat of CATEGORIES) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip' + (state.mode === 'category' && state.activeCategoryId === cat.id ? ' active' : '');
+          btn.textContent = cat.label;
+          btn.dataset.categoryId = cat.id;
+          btn.addEventListener('click', () => selectCategory(cat.id));
+          frag.appendChild(btn);
+        }
+        chipsWrap.replaceChildren(frag);
+      }
+
+      function updateHeaderStatus() {
+        activeHeading.textContent = state.label;
+        if (state.loadingList && state.tracks.length === 0) {
+          resultCountEl.textContent = 'Loading...';
+        } else if (state.listError && state.tracks.length === 0) {
+          resultCountEl.textContent = 'Unavailable';
+        } else {
+          resultCountEl.textContent = `${formatNumber(state.numFound)} results`;
+        }
+
+        if (state.tracks.length > 0) {
+          queueHintEl.textContent = `Showing ${formatNumber(state.tracks.length)} of ${formatNumber(state.numFound)}`;
+        } else {
+          queueHintEl.textContent = 'Tap Play on any track to stream';
+        }
+      }
+
+      function getCurrentQueueIndex() {
+        if (!state.currentTrack) return -1;
+        return state.tracks.findIndex(t => t.identifier === state.currentTrack.identifier);
+      }
+
+      function createPlayIconSvg() {
+        return `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`;
+      }
+
+      function createPauseIconSvg() {
+        return `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
+      }
+
+      function createDownloadIconSvg() {
+        return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`;
+      }
+
+      function renderTrackList() {
+        updateHeaderStatus();
+
+        if (state.loadingList) {
+          trackContainer.innerHTML = `
+            <div class="state-box" role="status">
+              <div class="spinner spinner-lg" aria-hidden="true"></div>
+              <h3>Loading ${escapeText(state.label)} audio...</h3>
+              <p>Fetching tracks from the Internet Archive catalog.</p>
+            </div>
+          `;
+          loadMoreWrap.hidden = true;
+          return;
+        }
+
+        if (state.listError) {
+          trackContainer.innerHTML = `
+            <div class="state-box">
+              <h3>Could not load tracks</h3>
+              <p>${escapeText(state.listError)}</p>
+              <button type="button" class="retry-btn" id="retry-fetch-btn">Try Again</button>
+            </div>
+          `;
+          document.getElementById('retry-fetch-btn').addEventListener('click', () => {
+            fetchTracks(false);
+          });
+          loadMoreWrap.hidden = true;
+          return;
+        }
+
+        if (state.tracks.length === 0) {
+          trackContainer.innerHTML = `
+            <div class="state-box">
+              <h3>No audio results found</h3>
+              <p>Try another language category or search for different keywords.</p>
+            </div>
+          `;
+          loadMoreWrap.hidden = true;
+          return;
+        }
+
+        const listEl = document.createElement('div');
+        listEl.className = 'track-list';
+
+        state.tracks.forEach((track, idx) => {
+          const cached = metadataCache.get(track.identifier);
+          const isUnavailable = cached && cached.status === 'none';
+          const isCurrent = state.currentTrack && state.currentTrack.identifier === track.identifier;
+          const isPlayingCurrent = isCurrent && !audio.paused && !audio.ended;
+          const isResolvingPlay = state.resolvingPlayId === track.identifier;
+
+          const card = document.createElement('article');
+          card.className = 'track-card'
+            + (isCurrent ? ' is-playing' : '')
+            + (isCurrent && audio.paused ? ' is-paused' : '')
+            + (isUnavailable ? ' is-unavailable' : '');
+          card.dataset.identifier = track.identifier;
+
+          const main = document.createElement('div');
+          main.className = 'track-main';
+
+          const indexBox = document.createElement('div');
+          indexBox.className = 'track-index';
+          if (isCurrent) {
+            indexBox.innerHTML = `<span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>`;
+          } else {
+            indexBox.textContent = String(idx + 1);
+          }
+
+          const info = document.createElement('div');
+          info.className = 'track-info';
+
+          const titleEl = document.createElement('h2');
+          titleEl.className = 'track-title';
+          titleEl.textContent = track.title;
+
+          const metaEl = document.createElement('div');
+          metaEl.className = 'track-meta';
+
+          if (track.creator) {
+            const creatorEl = document.createElement('span');
+            creatorEl.className = 'track-creator';
+            creatorEl.textContent = track.creator;
+            metaEl.appendChild(creatorEl);
+          }
+
+          if (typeof track.downloads === 'number' && track.downloads >= 0) {
+            const dlEl = document.createElement('span');
+            dlEl.className = 'track-downloads';
+            dlEl.textContent = `${formatNumber(track.downloads)} downloads`;
+            metaEl.appendChild(dlEl);
+          }
+
+          if (isUnavailable) {
+            const note = document.createElement('span');
+            note.className = 'no-audio-note';
+            note.textContent = 'no audio file';
+            metaEl.appendChild(note);
+          }
+
+          info.appendChild(titleEl);
+          if (metaEl.childNodes.length > 0) {
+            info.appendChild(metaEl);
+          }
+
+          main.appendChild(indexBox);
+          main.appendChild(info);
+
+          const actions = document.createElement('div');
+          actions.className = 'track-actions';
+
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.className = 'btn-action btn-play';
+          playBtn.disabled = isUnavailable || isResolvingPlay;
+          playBtn.setAttribute('aria-label', isPlayingCurrent ? `Pause ${track.title}` : `Play ${track.title}`);
+
+          if (isResolvingPlay) {
+            playBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>Loading</span>`;
+          } else if (isPlayingCurrent) {
+            playBtn.innerHTML = `${createPauseIconSvg()}<span>Pause</span>`;
+          } else {
+            playBtn.innerHTML = `${createPlayIconSvg()}<span>Play</span>`;
+          }
+
+          playBtn.addEventListener('click', () => handlePlayClick(idx));
+
+          const downloadBtn = document.createElement('button');
+          downloadBtn.type = 'button';
+          downloadBtn.className = 'btn-action';
+          downloadBtn.disabled = isUnavailable;
+          downloadBtn.setAttribute('aria-label', `Download ${track.title}`);
+          downloadBtn.innerHTML = `${createDownloadIconSvg()}<span>Download</span>`;
+          downloadBtn.addEventListener('click', () => handleDownloadClick(track, downloadBtn));
+
+          actions.appendChild(playBtn);
+          actions.appendChild(downloadBtn);
+
+          card.appendChild(main);
+          card.appendChild(actions);
+          listEl.appendChild(card);
+        });
+
+        trackContainer.replaceChildren(listEl);
+
+        const hasMore = state.tracks.length < state.numFound;
+        loadMoreWrap.hidden = !hasMore;
+        loadMoreBtn.disabled = state.loadingMore;
+        loadMoreBtn.innerHTML = state.loadingMore
+          ? `<span class="spinner" aria-hidden="true"></span><span>Loading more...</span>`
+          : `Load more (${formatNumber(state.numFound - state.tracks.length)} remaining)`;
+      }
+
+      function escapeText(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      // Fetch track catalog
+      async function fetchTracks(append = false) {
+        if (state.listAbortController) {
+          state.listAbortController.abort();
+        }
+        const controller = new AbortController();
+        state.listAbortController = controller;
+
+        if (append) {
+          state.loadingMore = true;
+          loadMoreBtn.disabled = true;
+          loadMoreBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>Loading more...</span>`;
+        } else {
+          state.loadingList = true;
+          state.listError = null;
+          state.page = 1;
+          state.tracks = [];
+          renderTrackList();
+        }
+
+        const targetPage = append ? state.page + 1 : 1;
+
+        try {
+          const url = buildSearchUrl(state.query, targetPage);
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) {
+            throw new Error(`Archive.org returned HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const response = data && data.response;
+          if (!response || !Array.isArray(response.docs)) {
+            throw new Error('Unexpected response format from Internet Archive.');
+          }
+
+          const mapped = response.docs
+            .filter(doc => doc && doc.identifier)
+            .map(doc => ({
+              identifier: String(doc.identifier),
+              title: normalizeField(doc.title) || String(doc.identifier),
+              creator: normalizeField(doc.creator),
+              downloads: typeof doc.downloads === 'number' ? doc.downloads : null
+            }));
+
+          state.numFound = Number(response.numFound || 0);
+          if (append) {
+            // Avoid duplicates across page boundaries if Archive index shifted
+            const existing = new Set(state.tracks.map(t => t.identifier));
+            for (const item of mapped) {
+              if (!existing.has(item.identifier)) {
+                state.tracks.push(item);
+                existing.add(item.identifier);
+              }
+            }
+            state.page = targetPage;
+          } else {
+            state.tracks = mapped;
+            state.page = 1;
+          }
+          state.listError = null;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          const msg = err && err.message ? err.message : 'Network error while reaching Internet Archive.';
+          if (append) {
+            showToast(`Could not load more tracks: ${msg}`);
+          } else {
+            state.listError = msg;
+          }
+        } finally {
+          if (state.listAbortController === controller) {
+            state.loadingList = false;
+            state.loadingMore = false;
+            renderTrackList();
+          }
+        }
+      }
+
+      // Category & Search navigation
+      function selectCategory(categoryId) {
+        const cat = CATEGORIES.find(c => c.id === categoryId);
+        if (!cat) return;
+        state.mode = 'category';
+        state.activeCategoryId = cat.id;
+        state.searchTerms = '';
+        state.query = cat.query;
+        state.label = cat.label;
+        searchInput.value = '';
+        searchClear.classList.remove('visible');
+        renderChips();
+        fetchTracks(false);
+      }
+
+      function runSearch(rawTerms) {
+        const terms = rawTerms.trim();
+        if (!terms) {
+          selectCategory(state.activeCategoryId || 'bangla');
+          return;
+        }
+        state.mode = 'search';
+        state.searchTerms = terms;
+        state.query = `(${terms}) AND mediatype:(audio)`;
+        state.label = `Search: "${terms}"`;
+        renderChips();
+        fetchTracks(false);
+      }
+
+      // Playback & Queue Logic
+      async function handlePlayClick(index) {
+        const track = state.tracks[index];
+        if (!track) return;
+
+        if (state.currentTrack && state.currentTrack.identifier === track.identifier) {
+          togglePlayPause();
+          return;
+        }
+
+        await playFromQueue(index, 1);
+      }
+
+      async function playFromQueue(startIndex, direction = 1) {
+        if (state.tracks.length === 0) return;
+
+        const reqId = ++state.playRequestSeq;
+        let idx = startIndex;
+        let checked = 0;
+
+        while (idx >= 0 && idx < state.tracks.length && checked < state.tracks.length) {
+          checked++;
+          const candidate = state.tracks[idx];
+          const cached = metadataCache.get(candidate.identifier);
+
+          if (cached && cached.status === 'none') {
+            idx += direction;
+            continue;
+          }
+
+          state.resolvingPlayId = candidate.identifier;
+          renderTrackList();
+
+          let resolved;
+          try {
+            resolved = await resolveTrackAudio(candidate.identifier);
+          } catch (err) {
+            if (reqId !== state.playRequestSeq) return;
+            state.resolvingPlayId = null;
+            renderTrackList();
+            showToast(`Failed to fetch audio info for "${candidate.title}"`);
+            return;
+          }
+
+          if (reqId !== state.playRequestSeq) return;
+          state.resolvingPlayId = null;
+
+          if (resolved.status === 'none') {
+            renderTrackList();
+            showToast(`No playable audio file for "${candidate.title}" — skipping`);
+            idx += direction;
+            continue;
+          }
+
+          startTrackPlayback(candidate, resolved.url);
+          return;
+        }
+
+        state.resolvingPlayId = null;
+        renderTrackList();
+        showToast('No playable audio files found in this queue.');
+      }
+
+      function startTrackPlayback(track, url) {
+        state.currentTrack = {
+          identifier: track.identifier,
+          title: track.title,
+          creator: track.creator,
+          url
+        };
+
+        playerTitle.textContent = track.title;
+        playerArtist.textContent = track.creator || 'Internet Archive Audio';
+        currentTimeEl.textContent = '0:00';
+        totalTimeEl.textContent = '0:00';
+        seekBar.value = 0;
+        setSliderProgress(seekBar, 0);
+
+        audio.src = url;
+        audio.load();
+
+        updateMediaSessionMetadata();
+
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            updatePlayerControlsUI();
+          });
+        }
+
+        updatePlayerControlsUI();
+        renderTrackList();
+      }
+
+      function togglePlayPause() {
+        if (!state.currentTrack) {
+          if (state.tracks.length > 0) {
+            playFromQueue(0, 1);
+          }
+          return;
+        }
+        if (audio.paused) {
+          audio.play().catch(() => {});
+        } else {
+          audio.pause();
+        }
+      }
+
+      function playNextTrack() {
+        if (state.tracks.length === 0) return;
+        const idx = getCurrentQueueIndex();
+        const nextIdx = idx === -1 ? 0 : idx + 1;
+        if (nextIdx >= state.tracks.length) {
+          showToast('Reached end of the current track list');
+          return;
+        }
+        playFromQueue(nextIdx, 1);
+      }
+
+      function playPrevTrack() {
+        if (state.tracks.length === 0) return;
+        // If more than 3 seconds in, restart current track first
+        if (state.currentTrack && audio.currentTime > 3) {
+          audio.currentTime = 0;
+          updateMediaSessionPosition();
+          return;
+        }
+        const idx = getCurrentQueueIndex();
+        const prevIdx = idx === -1 ? 0 : idx - 1;
+        if (prevIdx < 0) {
+          if (state.currentTrack) {
+            audio.currentTime = 0;
+          }
+          return;
+        }
+        playFromQueue(prevIdx, -1);
+      }
+
+      // Download handler
+      async function handleDownloadClick(track, btnEl) {
+        const cached = metadataCache.get(track.identifier);
+        if (cached) {
+          if (cached.status === 'ready') {
+            window.open(cached.url, '_blank', 'noopener,noreferrer');
+          } else {
+            renderTrackList();
+          }
+          return;
+        }
+
+        // Open blank tab synchronously so mobile browsers don't block popup after async fetch
+        const pendingTab = window.open('', '_blank');
+        if (pendingTab) {
+          try { pendingTab.opener = null; } catch (_) {}
+        }
+
+        const origHtml = btnEl.innerHTML;
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>Checking</span>`;
+
+        try {
+          const resolved = await resolveTrackAudio(track.identifier);
+          if (resolved.status === 'ready') {
+            if (pendingTab && !pendingTab.closed) {
+              pendingTab.location.href = resolved.url;
+            } else {
+              window.open(resolved.url, '_blank', 'noopener,noreferrer');
+            }
+          } else {
+            if (pendingTab && !pendingTab.closed) pendingTab.close();
+            showToast(`No audio file available for "${track.title}"`);
+            renderTrackList();
+          }
+        } catch (err) {
+          if (pendingTab && !pendingTab.closed) pendingTab.close();
+          btnEl.disabled = false;
+          btnEl.innerHTML = origHtml;
+          showToast('Could not resolve download link. Please try again.');
+        }
+      }
+
+      // Player UI Sync
+      function updatePlayerControlsUI() {
+        const playing = !audio.paused && !audio.ended && Boolean(state.currentTrack);
+        playPauseIcon.innerHTML = playing
+          ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+          : '<path d="M8 5v14l11-7z"/>';
+
+        const idx = getCurrentQueueIndex();
+        prevBtn.disabled = state.tracks.length === 0;
+        nextBtn.disabled = state.tracks.length === 0 || (idx !== -1 && idx >= state.tracks.length - 1);
+      }
+
+      function updateVolumeIcon() {
+        const vol = audio.muted ? 0 : audio.volume;
+        if (vol === 0) {
+          volumeIcon.innerHTML = `
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          `;
+        } else if (vol < 0.5) {
+          volumeIcon.innerHTML = `
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          `;
+        } else {
+          volumeIcon.innerHTML = `
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          `;
+        }
+      }
+
+      // Media Session API for screen-off & lock-screen playback
+      function updateMediaSessionMetadata() {
+        if (!('mediaSession' in navigator) || !state.currentTrack) return;
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: state.currentTrack.title,
+            artist: state.currentTrack.creator || 'Internet Archive',
+            album: 'Asmaul Music'
+          });
+        } catch (_) {}
+      }
+
+      function updateMediaSessionPosition() {
+        if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') {
+          return;
+        }
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        const pos = Math.min(Math.max(0, audio.currentTime || 0), audio.duration);
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: audio.duration,
+            playbackRate: audio.playbackRate || 1,
+            position: pos
+          });
+        } catch (_) {}
+      }
+
+      function setupMediaSessionHandlers() {
+        if (!('mediaSession' in navigator)) return;
+        const handlers = {
+          play: () => {
+            if (state.currentTrack) {
+              audio.play().catch(() => {});
+            } else if (state.tracks.length > 0) {
+              playFromQueue(0, 1);
+            }
+          },
+          pause: () => {
+            audio.pause();
+          },
+          previoustrack: () => {
+            playPrevTrack();
+          },
+          nexttrack: () => {
+            playNextTrack();
+          },
+          seekto: (details) => {
+            if (!details || typeof details.seekTime !== 'number') return;
+            if (details.fastSeek && typeof audio.fastSeek === 'function') {
+              audio.fastSeek(details.seekTime);
+            } else {
+              audio.currentTime = details.seekTime;
+            }
+            updateMediaSessionPosition();
+          }
+        };
+
+        for (const [action, handler] of Object.entries(handlers)) {
+          try {
+            navigator.mediaSession.setActionHandler(action, handler);
+          } catch (_) {}
+        }
+      }
+
+      // Audio Element Events
+      audio.addEventListener('play', () => {
+        if ('mediaSession' in navigator) {
+          navigator.mediaSession.playbackState = 'playing';
+        }
+        updatePlayerControlsUI();
+        renderTrackList();
+        updateMediaSessionPosition();
+      });
+
+      audio.addEventListener('pause', () => {
+        if ('mediaSession' in navigator) {
+          navigator.mediaSession.playbackState = 'paused';
+        }
+        updatePlayerControlsUI();
+        renderTrackList();
+        updateMediaSessionPosition();
+      });
+
+      audio.addEventListener('loadedmetadata', () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          seekBar.max = audio.duration;
+          totalTimeEl.textContent = formatTime(audio.duration);
+          updateMediaSessionPosition();
+        }
+      });
+
+      audio.addEventListener('durationchange', () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          seekBar.max = audio.duration;
+          totalTimeEl.textContent = formatTime(audio.duration);
+          updateMediaSessionPosition();
+        }
+      });
+
+      audio.addEventListener('timeupdate', () => {
+        if (state.isSeeking) return;
+        const cur = audio.currentTime || 0;
+        const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+        currentTimeEl.textContent = formatTime(cur);
+        if (dur > 0) {
+          seekBar.max = dur;
+          seekBar.value = cur;
+          setSliderProgress(seekBar, cur / dur);
+        }
+      });
+
+      audio.addEventListener('seeked', () => {
+        updateMediaSessionPosition();
+      });
+
+      audio.addEventListener('ended', () => {
+        if ('mediaSession' in navigator) {
+          navigator.mediaSession.playbackState = 'none';
+        }
+        const idx = getCurrentQueueIndex();
+        const nextIdx = idx === -1 ? 0 : idx + 1;
+        if (nextIdx < state.tracks.length) {
+          playFromQueue(nextIdx, 1);
+        } else {
+          updatePlayerControlsUI();
+          renderTrackList();
+        }
+      });
+
+      audio.addEventListener('error', () => {
+        if (!state.currentTrack) return;
+        showToast(`Playback failed for "${state.currentTrack.title}"`);
+        updatePlayerControlsUI();
+        renderTrackList();
+      });
+
+      // Control Listeners
+      playPauseBtn.addEventListener('click', togglePlayPause);
+      nextBtn.addEventListener('click', playNextTrack);
+      prevBtn.addEventListener('click', playPrevTrack);
+
+      seekBar.addEventListener('input', () => {
+        state.isSeeking = true;
+        const val = Number(seekBar.value);
+        const max = Number(seekBar.max) || 100;
+        currentTimeEl.textContent = formatTime(val);
+        setSliderProgress(seekBar, val / max);
+      });
+
+      seekBar.addEventListener('change', () => {
+        const val = Number(seekBar.value);
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          audio.currentTime = Math.min(Math.max(0, val), audio.duration);
+        }
+        state.isSeeking = false;
+        updateMediaSessionPosition();
+      });
+
+      // Initialize volume
+      try {
+        audio.volume = 0.9;
+      } catch (_) {}
+      setSliderProgress(volumeBar, 0.9);
+      updateVolumeIcon();
+
+      volumeBar.addEventListener('input', () => {
+        const val = Number(volumeBar.value);
+        try {
+          audio.muted = val === 0;
+          audio.volume = val;
+        } catch (_) {}
+        if (val > 0) state.lastNonZeroVolume = val;
+        setSliderProgress(volumeBar, val);
+        updateVolumeIcon();
+      });
+
+      muteBtn.addEventListener('click', () => {
+        const isMuted = audio.muted || audio.volume === 0;
+        if (isMuted) {
+          const restore = state.lastNonZeroVolume > 0 ? state.lastNonZeroVolume : 0.9;
+          try {
+            audio.muted = false;
+            audio.volume = restore;
+          } catch (_) {}
+          volumeBar.value = restore;
+          setSliderProgress(volumeBar, restore);
+        } else {
+          if (audio.volume > 0) state.lastNonZeroVolume = audio.volume;
+          try {
+            audio.muted = true;
+          } catch (_) {}
+          volumeBar.value = 0;
+          setSliderProgress(volumeBar, 0);
+        }
+        updateVolumeIcon();
+      });
+
+      // Header & Search Listeners
+      brandBtn.addEventListener('click', () => {
+        selectCategory('bangla');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      searchInput.addEventListener('input', () => {
+        searchClear.classList.toggle('visible', searchInput.value.length > 0);
+      });
+
+      searchClear.addEventListener('click', () => {
+        searchInput.value = '';
+        searchClear.classList.remove('visible');
+        searchInput.focus();
+        if (state.mode === 'search') {
+          selectCategory(state.activeCategoryId || 'bangla');
+        }
+      });
+
+      searchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runSearch(searchInput.value);
+      });
+
+      loadMoreBtn.addEventListener('click', () => {
+        if (!state.loadingMore && state.tracks.length < state.numFound) {
+          fetchTracks(true);
+        }
+      });
+
+      // Init
+      setupMediaSessionHandlers();
+      renderChips();
+      updatePlayerControlsUI();
+      fetchTracks(false);
+    })();
+  </script>
+</body>
+</html>
