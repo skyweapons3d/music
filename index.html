@@ -1352,6 +1352,42 @@
       }
       let favorites = loadStoredList('wm_favorites');
       let playlist = loadStoredList('wm_playlist');
+
+      // Auto-maintenance: broken tracks hidden for 7 days, then retried
+      const BROKEN_KEY = 'wm_broken_tracks';
+      const BROKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+      const LIST_CACHE_TTL_MS = 10 * 60 * 1000;
+      const listCache = new Map(); // query -> { ts, tracks, numFound, page }
+      let brokenTracks = {};
+      try {
+        const raw = JSON.parse(localStorage.getItem(BROKEN_KEY) || '{}');
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) brokenTracks = raw;
+      } catch (_) {}
+      function pruneBroken() {
+        const now = Date.now();
+        let changed = false;
+        for (const id of Object.keys(brokenTracks)) {
+          if (!brokenTracks[id] || now - brokenTracks[id] > BROKEN_TTL_MS) { delete brokenTracks[id]; changed = true; }
+        }
+        if (changed) saveBroken();
+      }
+      function saveBroken() {
+        try { localStorage.setItem(BROKEN_KEY, JSON.stringify(brokenTracks)); } catch (_) {}
+      }
+      function isBroken(id) {
+        const ts = brokenTracks[id];
+        return Boolean(ts && Date.now() - ts <= BROKEN_TTL_MS);
+      }
+      // Mark broken, hide from list/queue immediately. Returns index it occupied (or -1).
+      function markBroken(id) {
+        if (!id) return -1;
+        brokenTracks[id] = Date.now();
+        saveBroken();
+        const idx = state.tracks.findIndex(t => t.identifier === id);
+        if (idx !== -1) state.tracks.splice(idx, 1);
+        return idx;
+      }
+      pruneBroken();
       try {
         state.shuffle = localStorage.getItem('wm_shuffle') === '1';
         const rm = localStorage.getItem('wm_repeat');
@@ -1451,14 +1487,16 @@
         }, 2800);
       }
 
-      function buildSearchUrl(query, page) {
+      function buildSearchUrl(query, page, sort, rows) {
         const params = new URLSearchParams();
         params.set('q', query);
         params.append('fl[]', 'identifier');
         params.append('fl[]', 'title');
         params.append('fl[]', 'creator');
         params.append('fl[]', 'downloads');
-        params.set('rows', String(ROWS_PER_PAGE));
+        params.append('fl[]', 'addeddate');
+        if (sort) params.append('sort[]', sort);
+        params.set('rows', String(rows || ROWS_PER_PAGE));
         params.set('page', String(page));
         params.set('output', 'json');
         return `https://archive.org/advancedsearch.php?${params.toString()}`;
@@ -1569,6 +1607,9 @@
       }
 
       function renderTrackList() {
+        if (state.tracks.some(t => isBroken(t.identifier))) {
+          state.tracks = state.tracks.filter(t => !isBroken(t.identifier));
+        }
         updateHeaderStatus();
 
         if (state.loadingList) {
@@ -1760,28 +1801,56 @@
 
         const targetPage = append ? state.page + 1 : 1;
 
-        try {
-          const url = buildSearchUrl(state.query, targetPage);
-          const res = await fetch(url, { signal: controller.signal });
-          if (!res.ok) {
-            throw new Error(`Archive.org returned HTTP ${res.status}`);
-          }
+        const mapDocs = docs => docs
+          .filter(doc => doc && doc.identifier && !isBroken(String(doc.identifier)))
+          .map(doc => ({
+            identifier: String(doc.identifier),
+            title: normalizeField(doc.title) || String(doc.identifier),
+            creator: normalizeField(doc.creator),
+            downloads: typeof doc.downloads === 'number' ? doc.downloads : null
+          }));
+        const fetchDocs = async (sort, rows) => {
+          const res = await fetch(buildSearchUrl(state.query, targetPage, sort, rows), { signal: controller.signal });
+          if (!res.ok) throw new Error(`Archive.org returned HTTP ${res.status}`);
           const data = await res.json();
           const response = data && data.response;
           if (!response || !Array.isArray(response.docs)) {
             throw new Error('Unexpected response format from Internet Archive.');
           }
+          return response;
+        };
 
-          const mapped = response.docs
-            .filter(doc => doc && doc.identifier)
-            .map(doc => ({
-              identifier: String(doc.identifier),
-              title: normalizeField(doc.title) || String(doc.identifier),
-              creator: normalizeField(doc.creator),
-              downloads: typeof doc.downloads === 'number' ? doc.downloads : null
-            }));
+        try {
+          let mapped;
+          let numFound;
+          if (!append && state.mode === 'category') {
+            // Newest + popular mix: fresh uploads surface alongside proven tracks.
+            const [popular, newest] = await Promise.all([
+              fetchDocs('downloads desc', 35),
+              fetchDocs('addeddate desc', 25).catch(() => null)
+            ]);
+            numFound = Number(popular.numFound || 0);
+            const popList = mapDocs(popular.docs);
+            const newList = newest ? mapDocs(newest.docs) : [];
+            mapped = [];
+            const seen = new Set();
+            let pi = 0, ni = 0;
+            while (mapped.length < ROWS_PER_PAGE && (pi < popList.length || ni < newList.length)) {
+              for (let k = 0; k < 2 && pi < popList.length && mapped.length < ROWS_PER_PAGE; k++, pi++) {
+                if (!seen.has(popList[pi].identifier)) { seen.add(popList[pi].identifier); mapped.push(popList[pi]); }
+              }
+              if (ni < newList.length && mapped.length < ROWS_PER_PAGE) {
+                if (!seen.has(newList[ni].identifier)) { seen.add(newList[ni].identifier); mapped.push(newList[ni]); }
+                ni++;
+              }
+            }
+          } else {
+            const response = await fetchDocs(state.mode === 'category' ? 'downloads desc' : null);
+            numFound = Number(response.numFound || 0);
+            mapped = mapDocs(response.docs);
+          }
 
-          state.numFound = Number(response.numFound || 0);
+          state.numFound = numFound;
           if (append) {
             // Avoid duplicates across page boundaries if Archive index shifted
             const existing = new Set(state.tracks.map(t => t.identifier));
@@ -1797,6 +1866,7 @@
             state.page = 1;
           }
           state.listError = null;
+          listCache.set(state.query, { ts: Date.now(), tracks: state.tracks.slice(), numFound: state.numFound, page: state.page });
         } catch (err) {
           if (err && err.name === 'AbortError') return;
           const msg = err && err.message ? err.message : 'Network error while reaching Internet Archive.';
@@ -1815,6 +1885,18 @@
       }
 
       // Category & Search navigation
+      function restoreCachedList(query) {
+        const cached = listCache.get(query);
+        if (!cached || Date.now() - cached.ts > LIST_CACHE_TTL_MS) return false;
+        state.tracks = cached.tracks.filter(t => !isBroken(t.identifier));
+        state.numFound = cached.numFound;
+        state.page = cached.page;
+        state.loadingList = false;
+        state.listError = null;
+        renderTrackList();
+        return true;
+      }
+
       function selectCategory(categoryId) {
         const cat = CATEGORIES.find(c => c.id === categoryId);
         if (!cat) return;
@@ -1826,7 +1908,8 @@
         searchInput.value = '';
         searchClear.classList.remove('visible');
         renderChips();
-        fetchTracks(false);
+        // Fresh cache (<10 min): instant. Older: auto-refresh so new songs appear.
+        if (!restoreCachedList(cat.query)) fetchTracks(false);
       }
 
       function runSearch(rawTerms) {
@@ -1840,7 +1923,7 @@
         state.query = `(${terms}) AND mediatype:(audio)`;
         state.label = `Search: "${terms}"`;
         renderChips();
-        fetchTracks(false);
+        if (!restoreCachedList(state.query)) fetchTracks(false);
       }
 
       // Playback & Queue Logic
@@ -1862,14 +1945,16 @@
         const reqId = ++state.playRequestSeq;
         let idx = startIndex;
         let checked = 0;
+        const maxChecks = state.tracks.length + 5;
 
-        while (idx >= 0 && idx < state.tracks.length && checked < state.tracks.length) {
+        while (idx >= 0 && idx < state.tracks.length && checked < maxChecks) {
           checked++;
           const candidate = state.tracks[idx];
           const cached = metadataCache.get(candidate.identifier);
 
-          if (cached && cached.status === 'none') {
-            idx += direction;
+          if (isBroken(candidate.identifier) || (cached && cached.status === 'none')) {
+            markBroken(candidate.identifier);
+            if (direction < 0) idx -= 1; // list shrank; next candidate shifted into idx
             continue;
           }
 
@@ -1882,18 +1967,21 @@
           } catch (err) {
             if (reqId !== state.playRequestSeq) return;
             state.resolvingPlayId = null;
+            markBroken(candidate.identifier);
             renderTrackList();
-            showToast(`Failed to fetch audio info for "${candidate.title}"`);
-            return;
+            showToast(`"${candidate.title}" is unavailable — removed, skipping`);
+            if (direction < 0) idx -= 1;
+            continue;
           }
 
           if (reqId !== state.playRequestSeq) return;
           state.resolvingPlayId = null;
 
           if (resolved.status === 'none') {
+            markBroken(candidate.identifier);
             renderTrackList();
-            showToast(`No playable audio file for "${candidate.title}" — skipping`);
-            idx += direction;
+            showToast(`No playable audio file for "${candidate.title}" — removed, skipping`);
+            if (direction < 0) idx -= 1;
             continue;
           }
 
@@ -2004,6 +2092,7 @@
           if (cached.status === 'ready') {
             window.open(cached.url, '_blank', 'noopener,noreferrer');
           } else {
+            markBroken(track.identifier);
             renderTrackList();
           }
           return;
@@ -2029,7 +2118,8 @@
             }
           } else {
             if (pendingTab && !pendingTab.closed) pendingTab.close();
-            showToast(`No audio file available for "${track.title}"`);
+            markBroken(track.identifier);
+            showToast(`No audio file available for "${track.title}" — removed`);
             renderTrackList();
           }
         } catch (err) {
@@ -2206,11 +2296,24 @@
         playNextTrack(true);
       });
 
+      let handlingAudioError = false;
       audio.addEventListener('error', () => {
-        if (!state.currentTrack) return;
-        showToast(`Playback failed for "${state.currentTrack.title}"`);
+        if (!state.currentTrack || handlingAudioError) return;
+        if (!audio.error) return;
+        handlingAudioError = true;
+        const failed = state.currentTrack;
+        const idx = markBroken(failed.identifier);
+        showToast(`"${failed.title}" could not play — removed, skipping to next`);
         updatePlayerControlsUI();
         renderTrackList();
+        setTimeout(() => {
+          handlingAudioError = false;
+          if (state.tracks.length === 0) return;
+          if (state.shuffle) { playFromQueue(randomQueueIndex(-1), 1); return; }
+          const nextIdx = idx === -1 ? 0 : idx; // next track shifted into failed slot
+          if (nextIdx < state.tracks.length) playFromQueue(nextIdx, 1);
+          else if (state.repeatMode === 'all') playFromQueue(0, 1);
+        }, 600);
       });
 
       // Control Listeners
