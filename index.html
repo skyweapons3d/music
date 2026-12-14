@@ -499,6 +499,7 @@
       max-width: 100%;
     }
 
+    .new-badge{display:inline-block;padding:1px 7px;border-radius:999px;background:#1db954;color:#000;font-size:.68rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
     .track-downloads {
       font-family: var(--font-mono);
       font-size: 0.75rem;
@@ -1698,6 +1699,16 @@
           const metaEl = document.createElement('div');
           metaEl.className = 'track-meta';
 
+          if (track.addeddate) {
+            const addedMs = Date.parse(track.addeddate);
+            if (!Number.isNaN(addedMs) && Date.now() - addedMs < 30 * 24 * 60 * 60 * 1000) {
+              const badge = document.createElement('span');
+              badge.className = 'new-badge';
+              badge.textContent = 'New';
+              metaEl.appendChild(badge);
+            }
+          }
+
           if (track.creator) {
             const creatorEl = document.createElement('span');
             creatorEl.className = 'track-creator';
@@ -1807,7 +1818,8 @@
             identifier: String(doc.identifier),
             title: normalizeField(doc.title) || String(doc.identifier),
             creator: normalizeField(doc.creator),
-            downloads: typeof doc.downloads === 'number' ? doc.downloads : null
+            downloads: typeof doc.downloads === 'number' ? doc.downloads : null,
+            addeddate: doc.addeddate ? String(doc.addeddate) : null
           }));
         const fetchDocs = async (sort, rows) => {
           const res = await fetch(buildSearchUrl(state.query, targetPage, sort, rows), { signal: controller.signal });
@@ -1821,34 +1833,11 @@
         };
 
         try {
-          let mapped;
-          let numFound;
-          if (!append && state.mode === 'category') {
-            // Newest + popular mix: fresh uploads surface alongside proven tracks.
-            const [popular, newest] = await Promise.all([
-              fetchDocs('downloads desc', 35),
-              fetchDocs('addeddate desc', 25).catch(() => null)
-            ]);
-            numFound = Number(popular.numFound || 0);
-            const popList = mapDocs(popular.docs);
-            const newList = newest ? mapDocs(newest.docs) : [];
-            mapped = [];
-            const seen = new Set();
-            let pi = 0, ni = 0;
-            while (mapped.length < ROWS_PER_PAGE && (pi < popList.length || ni < newList.length)) {
-              for (let k = 0; k < 2 && pi < popList.length && mapped.length < ROWS_PER_PAGE; k++, pi++) {
-                if (!seen.has(popList[pi].identifier)) { seen.add(popList[pi].identifier); mapped.push(popList[pi]); }
-              }
-              if (ni < newList.length && mapped.length < ROWS_PER_PAGE) {
-                if (!seen.has(newList[ni].identifier)) { seen.add(newList[ni].identifier); mapped.push(newList[ni]); }
-                ni++;
-              }
-            }
-          } else {
-            const response = await fetchDocs(state.mode === 'category' ? 'downloads desc' : null);
-            numFound = Number(response.numFound || 0);
-            mapped = mapDocs(response.docs);
-          }
+          // Category browsing: strictly newest-first serial (addeddate desc),
+          // first page and every load-more page alike. Search keeps relevance.
+          const response = await fetchDocs(state.mode === 'category' ? 'addeddate desc' : null);
+          const numFound = Number(response.numFound || 0);
+          const mapped = mapDocs(response.docs);
 
           state.numFound = numFound;
           if (append) {
