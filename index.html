@@ -1109,7 +1109,7 @@
   <aside class="player-bar" aria-label="Audio player">
     <div class="player-inner">
       <div class="player-track">
-        <div class="player-art" aria-hidden="true">
+        <div class="player-art" id="player-art" aria-hidden="true">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 18V5l12-2v13"></path>
             <circle cx="6" cy="18" r="3"></circle>
@@ -1124,6 +1124,7 @@
 
       <div class="player-center">
         <div class="player-controls">
+          <button type="button" class="ctrl-btn mode-btn" id="shuffle-btn" aria-label="Shuffle" title="Shuffle" aria-pressed="false">&#8646;</button>
           <button type="button" class="ctrl-btn" id="prev-btn" aria-label="Previous track" title="Previous">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
               <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
@@ -1139,6 +1140,7 @@
               <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
             </svg>
           </button>
+          <button type="button" class="ctrl-btn mode-btn" id="repeat-btn" aria-label="Repeat" title="Repeat: off">&#8635;</button>
         </div>
 
         <div class="seek-row">
@@ -1158,6 +1160,8 @@
       </div>
 
       <div class="player-volume">
+        <button type="button" class="ctrl-btn fav-btn" id="fav-btn" aria-label="Favorite" title="Favorite" aria-pressed="false">&#9825;</button>
+        <button type="button" class="ctrl-btn" id="menu-btn" aria-label="Player menu" title="Menu">&#8942;</button>
         <button type="button" class="ctrl-btn" id="mute-btn" aria-label="Mute or unmute" title="Volume">
           <svg id="volume-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -1267,6 +1271,10 @@
       const muteBtn = document.getElementById('mute-btn');
       const volumeIcon = document.getElementById('volume-icon');
       const volumeBar = document.getElementById('volume-bar');
+      const shuffleBtn = document.getElementById('shuffle-btn');
+      const repeatBtn = document.getElementById('repeat-btn');
+      const favBtn = document.getElementById('fav-btn');
+      const menuBtn = document.getElementById('menu-btn');
 
       // Application state
       const state = {
@@ -1286,8 +1294,79 @@
         resolvingPlayId: null,
         playRequestSeq: 0,
         isSeeking: false,
-        lastNonZeroVolume: 0.9
+        lastNonZeroVolume: 0.9,
+        shuffle: false,
+        repeatMode: 'off', // 'off' | 'all' | 'one'
+        speed: 1,
+        abA: null,
+        abB: null,
+        sleepTimerId: null,
+        sleepEndsAt: 0
       };
+
+      // Favorites & playlist (localStorage)
+      function loadStoredList(key) {
+        try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; }
+        catch (_) { return []; }
+      }
+      function saveStoredList(key, list) {
+        try { localStorage.setItem(key, JSON.stringify(list)); } catch (_) {}
+      }
+      let favorites = loadStoredList('wm_favorites');
+      let playlist = loadStoredList('wm_playlist');
+      try {
+        state.shuffle = localStorage.getItem('wm_shuffle') === '1';
+        const rm = localStorage.getItem('wm_repeat');
+        if (rm === 'all' || rm === 'one') state.repeatMode = rm;
+        const sp = parseFloat(localStorage.getItem('wm_speed') || '1');
+        if (sp >= 0.5 && sp <= 2) state.speed = sp;
+      } catch (_) {}
+
+      function isFavorite(id) { return favorites.some(f => f.identifier === id); }
+      function syncFavUI() {
+        const on = Boolean(state.currentTrack && isFavorite(state.currentTrack.identifier));
+        [favBtn, document.getElementById('fs-fav')].forEach(b => {
+          if (!b) return;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', String(on));
+          b.innerHTML = on ? '&#9829;' : '&#9825;';
+        });
+      }
+      function syncModeUI() {
+        [shuffleBtn, document.getElementById('fs-shuffle')].forEach(b => {
+          if (!b) return;
+          b.classList.toggle('active', state.shuffle);
+          b.setAttribute('aria-pressed', String(state.shuffle));
+        });
+        [repeatBtn, document.getElementById('fs-repeat')].forEach(b => {
+          if (!b) return;
+          b.classList.toggle('active', state.repeatMode !== 'off');
+          b.innerHTML = state.repeatMode === 'one' ? '&#8635;<sup>1</sup>' : '&#8635;';
+          b.title = 'Repeat: ' + state.repeatMode;
+        });
+      }
+      function toggleFavorite() {
+        if (!state.currentTrack) { showToast('Play a track first'); return false; }
+        const t = state.currentTrack;
+        if (isFavorite(t.identifier)) {
+          favorites = favorites.filter(f => f.identifier !== t.identifier);
+          showToast('Removed from favorites');
+        } else {
+          favorites.push({ identifier: t.identifier, title: t.title, creator: t.creator || '' });
+          showToast('Added to favorites');
+        }
+        saveStoredList('wm_favorites', favorites);
+        syncFavUI();
+        return isFavorite(t.identifier);
+      }
+      function addCurrentToPlaylist() {
+        if (!state.currentTrack) { showToast('Play a track first'); return; }
+        const t = state.currentTrack;
+        if (playlist.some(f => f.identifier === t.identifier)) { showToast('Already in your playlist'); return; }
+        playlist.push({ identifier: t.identifier, title: t.title, creator: t.creator || '' });
+        saveStoredList('wm_playlist', playlist);
+        showToast('Added to playlist (' + playlist.length + ')');
+      }
 
       // Cache resolved metadata per identifier:
       // value: { status: 'ready', url, filename } | { status: 'none' }
@@ -1804,8 +1883,12 @@
         seekBar.value = 0;
         setSliderProgress(seekBar, 0);
 
+        state.abA = null; state.abB = null;
         audio.src = url;
         audio.load();
+        try { audio.playbackRate = state.speed; } catch (_) {}
+        syncFavUI(); syncModeUI();
+        document.dispatchEvent(new CustomEvent('wm-trackchange', { detail: { identifier: track.identifier, title: track.title, creator: track.creator || '' } }));
 
         updateMediaSessionMetadata();
 
@@ -1834,12 +1917,21 @@
         }
       }
 
-      function playNextTrack() {
+      function randomQueueIndex(excludeIdx) {
+        if (state.tracks.length <= 1) return 0;
+        let i;
+        do { i = Math.floor(Math.random() * state.tracks.length); } while (i === excludeIdx);
+        return i;
+      }
+      function playNextTrack(auto = false) {
         if (state.tracks.length === 0) return;
         const idx = getCurrentQueueIndex();
+        if (state.shuffle) { playFromQueue(randomQueueIndex(idx), 1); return; }
         const nextIdx = idx === -1 ? 0 : idx + 1;
         if (nextIdx >= state.tracks.length) {
-          showToast('Reached end of the current track list');
+          if (state.repeatMode === 'all') { playFromQueue(0, 1); return; }
+          if (!auto) showToast('Reached end of the current track list');
+          updatePlayerControlsUI(); renderTrackList();
           return;
         }
         playFromQueue(nextIdx, 1);
@@ -1854,9 +1946,12 @@
           return;
         }
         const idx = getCurrentQueueIndex();
+        if (state.shuffle) { playFromQueue(randomQueueIndex(idx), -1); return; }
         const prevIdx = idx === -1 ? 0 : idx - 1;
         if (prevIdx < 0) {
-          if (state.currentTrack) {
+          if (state.repeatMode === 'all' && state.tracks.length > 0) {
+            playFromQueue(state.tracks.length - 1, -1);
+          } else if (state.currentTrack) {
             audio.currentTime = 0;
           }
           return;
@@ -1916,7 +2011,9 @@
 
         const idx = getCurrentQueueIndex();
         prevBtn.disabled = state.tracks.length === 0;
-        nextBtn.disabled = state.tracks.length === 0 || (idx !== -1 && idx >= state.tracks.length - 1);
+        nextBtn.disabled = state.tracks.length === 0 ||
+          (!state.shuffle && state.repeatMode !== 'all' && idx !== -1 && idx >= state.tracks.length - 1);
+        syncModeUI(); syncFavUI();
       }
 
       function updateVolumeIcon() {
@@ -1985,7 +2082,7 @@
             playPrevTrack();
           },
           nexttrack: () => {
-            playNextTrack();
+            playNextTrack(false);
           },
           seekto: (details) => {
             if (!details || typeof details.seekTime !== 'number') return;
@@ -2041,6 +2138,9 @@
       });
 
       audio.addEventListener('timeupdate', () => {
+        if (state.abA !== null && state.abB !== null && audio.currentTime >= state.abB) {
+          audio.currentTime = state.abA;
+        }
         if (state.isSeeking) return;
         const cur = audio.currentTime || 0;
         const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
@@ -2060,14 +2160,12 @@
         if ('mediaSession' in navigator) {
           navigator.mediaSession.playbackState = 'none';
         }
-        const idx = getCurrentQueueIndex();
-        const nextIdx = idx === -1 ? 0 : idx + 1;
-        if (nextIdx < state.tracks.length) {
-          playFromQueue(nextIdx, 1);
-        } else {
-          updatePlayerControlsUI();
-          renderTrackList();
+        if (state.repeatMode === 'one' && state.currentTrack) {
+          audio.currentTime = 0;
+          audio.play().catch(() => {});
+          return;
         }
+        playNextTrack(true);
       });
 
       audio.addEventListener('error', () => {
@@ -2079,7 +2177,7 @@
 
       // Control Listeners
       playPauseBtn.addEventListener('click', togglePlayPause);
-      nextBtn.addEventListener('click', playNextTrack);
+      nextBtn.addEventListener('click', () => playNextTrack(false));
       prevBtn.addEventListener('click', playPrevTrack);
 
       seekBar.addEventListener('input', () => {
@@ -2167,6 +2265,81 @@
           fetchTracks(true);
         }
       });
+
+      shuffleBtn.addEventListener('click', () => {
+        state.shuffle = !state.shuffle;
+        try { localStorage.setItem('wm_shuffle', state.shuffle ? '1' : '0'); } catch (_) {}
+        syncModeUI(); updatePlayerControlsUI();
+        showToast(state.shuffle ? 'Shuffle on' : 'Shuffle off');
+      });
+      repeatBtn.addEventListener('click', () => {
+        state.repeatMode = state.repeatMode === 'off' ? 'all' : (state.repeatMode === 'all' ? 'one' : 'off');
+        try { localStorage.setItem('wm_repeat', state.repeatMode); } catch (_) {}
+        syncModeUI(); updatePlayerControlsUI();
+        showToast('Repeat: ' + state.repeatMode);
+      });
+      favBtn.addEventListener('click', toggleFavorite);
+      menuBtn.addEventListener('click', () => document.dispatchEvent(new CustomEvent('wm-open-menu')));
+
+      function setSpeed(v) {
+        state.speed = v;
+        try { audio.playbackRate = v; localStorage.setItem('wm_speed', String(v)); } catch (_) {}
+        updateMediaSessionPosition();
+        showToast('Speed ' + v + 'x');
+      }
+      function setSleepTimer(minutes) {
+        if (state.sleepTimerId) { clearTimeout(state.sleepTimerId); state.sleepTimerId = null; }
+        state.sleepEndsAt = 0;
+        if (!minutes) { showToast('Sleep timer off'); return; }
+        state.sleepEndsAt = Date.now() + minutes * 60000;
+        state.sleepTimerId = setTimeout(() => {
+          state.sleepTimerId = null; state.sleepEndsAt = 0;
+          audio.pause();
+          showToast('Sleep timer: playback paused');
+          document.dispatchEvent(new CustomEvent('wm-sleep-changed'));
+        }, minutes * 60000);
+        showToast('Sleep timer: ' + minutes + ' min');
+        document.dispatchEvent(new CustomEvent('wm-sleep-changed'));
+      }
+      function cycleAB() {
+        if (!state.currentTrack) { showToast('Play a track first'); return 'off'; }
+        if (state.abA === null) {
+          state.abA = audio.currentTime; state.abB = null;
+          showToast('A point set at ' + formatTime(state.abA) + ' — tap again for B');
+          return 'A';
+        }
+        if (state.abB === null) {
+          if (audio.currentTime <= state.abA + 1) { showToast('B must be after A'); return 'A'; }
+          state.abB = audio.currentTime;
+          showToast('A-B repeat ' + formatTime(state.abA) + ' - ' + formatTime(state.abB));
+          return 'AB';
+        }
+        state.abA = null; state.abB = null;
+        showToast('A-B repeat off');
+        return 'off';
+      }
+
+      // API for the fullscreen player / sheets
+      window.WorldMusicPlayer = {
+        getQueue: () => state.tracks.map(t => ({ identifier: t.identifier, title: t.title, creator: t.creator || '' })),
+        getCurrentIndex: () => getCurrentQueueIndex(),
+        getCurrent: () => state.currentTrack ? { identifier: state.currentTrack.identifier, title: state.currentTrack.title, creator: state.currentTrack.creator || '' } : null,
+        playIndex: (i) => handlePlayClick(i),
+        toggleFavorite,
+        isFavorite: () => Boolean(state.currentTrack && isFavorite(state.currentTrack.identifier)),
+        addToPlaylist: addCurrentToPlaylist,
+        getFavorites: () => favorites.slice(),
+        getPlaylist: () => playlist.slice(),
+        setSpeed, getSpeed: () => state.speed,
+        setSleepTimer,
+        sleepRemainingMin: () => state.sleepEndsAt ? Math.max(0, Math.round((state.sleepEndsAt - Date.now()) / 60000)) : 0,
+        cycleAB,
+        downloadCurrent: () => {
+          if (!state.currentTrack) { showToast('Play a track first'); return; }
+          handleDownloadClick(state.currentTrack, document.createElement('button'));
+        },
+        toast: showToast
+      };
 
       // Init
       setupMediaSessionHandlers();
@@ -2258,6 +2431,101 @@
     }
     .fs-line.active { opacity: 1; color: #1ed760; font-weight: 700; transform: scale(1.04); }
     .fs-lyrics-msg { opacity: .65; font-size: 15px; padding: 30px 16px; line-height: 1.6; }
+    /* Mode / favorite buttons (bar + fullscreen) */
+    .mode-btn { font-size: 17px; }
+    .mode-btn.active { color: #1ed760; }
+    .mode-btn sup { font-size: 9px; }
+    .fav-btn { font-size: 19px; }
+    .fav-btn.active { color: #ff4d6d; }
+    @media (max-width: 600px) {
+      .player-volume #mute-btn { display: none; }
+      .player-controls { gap: 2px; }
+      .player-controls .ctrl-btn { width: 36px; height: 36px; }
+      .player-controls .ctrl-play { width: 44px; height: 44px; }
+    }
+    /* Vinyl fullscreen player */
+    .fs-vinyl-wrap { position: relative; width: min(80vw, 350px); aspect-ratio: 1; margin-top: 14px; }
+    .fs-disc {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: repeating-radial-gradient(circle at center, #17171a 0 2px, #0c0c0e 2px 4px);
+      box-shadow: 0 24px 60px rgba(0,0,0,.65), inset 0 0 0 2px rgba(255,255,255,.06);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fs-disc.spinning { animation: fs-spin 9s linear infinite; }
+    @keyframes fs-spin { to { transform: rotate(360deg); } }
+    .fs-disc-center {
+      width: 46%; height: 46%; border-radius: 50%; overflow: hidden; position: relative;
+      background: linear-gradient(145deg, #2a2a30, #17171a);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.08);
+    }
+    .fs-disc-center img { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .fs-disc-center .fs-art-fallback { font-size: 54px; opacity: .5; }
+    .fs-disc-hole {
+      position: absolute; width: 14px; height: 14px; border-radius: 50%;
+      background: #0a0f0d; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25);
+    }
+    .fs-tonearm {
+      position: absolute; top: -6px; right: 2px; width: 46%; height: 10px; z-index: 2;
+      transform-origin: right center; transform: rotate(-24deg); transition: transform .6s ease;
+      pointer-events: none;
+    }
+    .fs-tonearm::before {
+      content: ''; position: absolute; right: -6px; top: -11px; width: 32px; height: 32px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #f2f2f2, #8a8a90 60%, #55555c);
+      box-shadow: 0 4px 12px rgba(0,0,0,.5);
+    }
+    .fs-tonearm::after {
+      content: ''; position: absolute; left: 0; right: 8px; top: 3px; height: 4px; border-radius: 4px;
+      background: linear-gradient(90deg, #d8d8de, #9a9aa2);
+    }
+    .fs-vinyl-wrap.playing .fs-tonearm { transform: rotate(-6deg); }
+    .fs-util-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .fs-util {
+      min-width: 48px; height: 44px; padding: 0 12px; border-radius: 999px; border: none; cursor: pointer;
+      background: rgba(255,255,255,.08); color: #eafff3; font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .fs-util.active { color: #1ed760; }
+    .fs-util.fav-btn.active { color: #ff4d6d; }
+    .fs-bottom-row {
+      width: 100%; max-width: 520px; display: flex; justify-content: space-between; align-items: center;
+      margin-top: auto; padding-top: 14px;
+    }
+    .fs-bottom-btn {
+      border: none; background: none; color: #eafff3; font-size: 15px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 8px; padding: 10px 6px;
+    }
+    #fs-sleep-note { font-size: 12px; opacity: .7; margin-top: 6px; min-height: 15px; }
+    /* Bottom sheet (menu / queue / choosers) */
+    #wm-sheet-backdrop {
+      position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.55);
+      opacity: 0; pointer-events: none; transition: opacity .25s ease;
+    }
+    #wm-sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+    #wm-sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 301; max-height: 72vh;
+      background: #1c1c20; color: #f2f2f4; border-radius: 20px 20px 0 0;
+      transform: translateY(103%); transition: transform .3s ease;
+      display: flex; flex-direction: column; overflow: hidden;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #wm-sheet.open { transform: translateY(0); }
+    .wm-sheet-head { padding: 16px 20px 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .wm-sheet-title { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wm-sheet-sub { font-size: 13px; opacity: .6; margin-top: 2px; }
+    .wm-sheet-body { overflow-y: auto; padding: 6px 0 14px; }
+    .wm-sheet-item {
+      width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 20px;
+      background: none; border: none; color: inherit; font-size: 15px; text-align: left; cursor: pointer;
+    }
+    .wm-sheet-item:active { background: rgba(255,255,255,.07); }
+    .wm-sheet-item .wm-ic { width: 24px; text-align: center; font-size: 17px; flex: 0 0 auto; }
+    .wm-sheet-item .wm-check { margin-left: auto; color: #1ed760; font-weight: 700; }
+    .wm-queue-item .wm-q-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wm-queue-item .wm-q-artist { font-size: 12px; opacity: .6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wm-queue-item.current { color: #1ed760; }
   </style>
 
   <div id="fs-player" aria-hidden="true">
@@ -2270,9 +2538,15 @@
     <div class="fs-panels" id="fs-panels">
       <div class="fs-track" id="fs-track">
         <section class="fs-panel" aria-label="Player">
-          <div class="fs-art-wrap">
-            <img id="fs-art" alt="Song artwork">
-            <div class="fs-art-fallback" id="fs-art-fallback">&#9835;</div>
+          <div class="fs-vinyl-wrap" id="fs-vinyl">
+            <div class="fs-tonearm" aria-hidden="true"></div>
+            <div class="fs-disc" id="fs-disc">
+              <div class="fs-disc-center">
+                <img id="fs-art" alt="Song artwork">
+                <div class="fs-art-fallback" id="fs-art-fallback">&#9835;</div>
+                <div class="fs-disc-hole" aria-hidden="true"></div>
+              </div>
+            </div>
           </div>
           <div class="fs-title" id="fs-title">Select a track to play</div>
           <div class="fs-artist" id="fs-artist">World Music</div>
@@ -2282,14 +2556,26 @@
             <span class="fs-time" id="fs-dur">0:00</span>
           </div>
           <div class="fs-controls">
+            <button type="button" class="fs-ctrl mode-btn" id="fs-shuffle" aria-label="Shuffle" title="Shuffle" aria-pressed="false" style="font-size:19px;">&#8646;</button>
             <button type="button" class="fs-ctrl" id="fs-prev" aria-label="Previous track" style="font-size:19px;">&#9198;</button>
-            <button type="button" class="fs-ctrl" id="fs-back10" aria-label="Back 10 seconds">&#8634;10</button>
             <button type="button" class="fs-ctrl" id="fs-play" aria-label="Play or pause">&#9654;</button>
-            <button type="button" class="fs-ctrl" id="fs-fwd10" aria-label="Forward 10 seconds">10&#8635;</button>
             <button type="button" class="fs-ctrl" id="fs-next" aria-label="Next track" style="font-size:19px;">&#9197;</button>
+            <button type="button" class="fs-ctrl mode-btn" id="fs-repeat" aria-label="Repeat" title="Repeat: off" style="font-size:19px;">&#8635;</button>
           </div>
-          <div class="fs-dots"><span class="fs-dot active" id="fs-dot-0"></span><span class="fs-dot" id="fs-dot-1"></span></div>
-          <div class="fs-hint">Swipe sideways for lyrics</div>
+          <div class="fs-util-row">
+            <button type="button" class="fs-util" id="fs-back10" aria-label="Back 10 seconds">&#8634;10</button>
+            <button type="button" class="fs-util" id="fs-ab" aria-label="A-B repeat" title="A-B repeat">A&#8596;B</button>
+            <button type="button" class="fs-util" id="fs-speed" aria-label="Playback speed" title="Playback speed">1x</button>
+            <button type="button" class="fs-util fav-btn" id="fs-fav" aria-label="Favorite" title="Favorite" aria-pressed="false">&#9825;</button>
+            <button type="button" class="fs-util" id="fs-fwd10" aria-label="Forward 10 seconds">10&#8635;</button>
+            <button type="button" class="fs-util" id="fs-menu" aria-label="Player menu" title="Menu">&#8942;</button>
+          </div>
+          <div id="fs-sleep-note" aria-live="polite"></div>
+          <div class="fs-dots" style="margin-top:6px;"><span class="fs-dot active" id="fs-dot-0"></span><span class="fs-dot" id="fs-dot-1"></span></div>
+          <div class="fs-bottom-row">
+            <button type="button" class="fs-bottom-btn" id="fs-lyrics-open">&#9836; Lyrics</button>
+            <button type="button" class="fs-bottom-btn" id="fs-queue-open">&#9776; Playing Queue</button>
+          </div>
         </section>
         <section class="fs-panel" aria-label="Lyrics">
           <div class="fs-lyrics-head" id="fs-lyrics-title">Lyrics</div>
@@ -2299,6 +2585,15 @@
         </section>
       </div>
     </div>
+  </div>
+
+  <div id="wm-sheet-backdrop"></div>
+  <div id="wm-sheet" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="wm-sheet-head">
+      <div class="wm-sheet-title" id="wm-sheet-title">Menu</div>
+      <div class="wm-sheet-sub" id="wm-sheet-sub"></div>
+    </div>
+    <div class="wm-sheet-body" id="wm-sheet-body"></div>
   </div>
 
   <script>
@@ -2403,7 +2698,10 @@
       }, { passive: true });
 
       function syncPlayIcon() {
-        fsPlay.innerHTML = (!audio.paused && !audio.ended) ? '&#10073;&#10073;' : '&#9654;';
+        const playing = !audio.paused && !audio.ended;
+        fsPlay.innerHTML = playing ? '&#10073;&#10073;' : '&#9654;';
+        document.getElementById('fs-disc').classList.toggle('spinning', playing);
+        document.getElementById('fs-vinyl').classList.toggle('playing', playing);
       }
       audio.addEventListener('play', syncPlayIcon);
       audio.addEventListener('pause', syncPlayIcon);
@@ -2527,6 +2825,132 @@
           loadLyrics(title, artist);
         }
       }
+
+      // ---- Bottom sheet: menu, queue, sleep timer, speed ----
+      const sheet = document.getElementById('wm-sheet');
+      const sheetBackdrop = document.getElementById('wm-sheet-backdrop');
+      const sheetTitle = document.getElementById('wm-sheet-title');
+      const sheetSub = document.getElementById('wm-sheet-sub');
+      const sheetBody = document.getElementById('wm-sheet-body');
+      const api = () => window.WorldMusicPlayer;
+
+      function openSheet(title, sub) {
+        sheetTitle.textContent = title;
+        sheetSub.textContent = sub || '';
+        sheetBody.innerHTML = '';
+        sheet.classList.add('open');
+        sheetBackdrop.classList.add('open');
+        sheet.setAttribute('aria-hidden', 'false');
+      }
+      function closeSheet() {
+        sheet.classList.remove('open');
+        sheetBackdrop.classList.remove('open');
+        sheet.setAttribute('aria-hidden', 'true');
+      }
+      sheetBackdrop.addEventListener('click', closeSheet);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+      function sheetItem(icon, label, onClick, checked) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'wm-sheet-item';
+        const ic = document.createElement('span'); ic.className = 'wm-ic'; ic.innerHTML = icon;
+        const tx = document.createElement('span'); tx.textContent = label;
+        b.appendChild(ic); b.appendChild(tx);
+        if (checked) {
+          const ck = document.createElement('span'); ck.className = 'wm-check'; ck.textContent = '✓';
+          b.appendChild(ck);
+        }
+        b.addEventListener('click', onClick);
+        sheetBody.appendChild(b);
+        return b;
+      }
+
+      function openMenu() {
+        const cur = api() && api().getCurrent();
+        openSheet(cur ? cur.title : 'Player menu', cur ? (cur.creator || '') : 'Play a track first');
+        sheetItem('&#9776;', 'Add To Playlist', () => { api().addToPlaylist(); closeSheet(); });
+        sheetItem(api() && api().isFavorite() ? '&#9829;' : '&#9825;',
+          api() && api().isFavorite() ? 'Remove from Favorites' : 'Add to Favorites',
+          () => { api().toggleFavorite(); closeSheet(); });
+        sheetItem('&#9200;', 'Set Sleep Timer', openSleepChooser);
+        sheetItem('&#9202;', 'Playback Speed', openSpeedChooser);
+        sheetItem('&#8681;', 'Download Track', () => { api().downloadCurrent(); closeSheet(); });
+      }
+      function openSleepChooser() {
+        const remaining = api() ? api().sleepRemainingMin() : 0;
+        openSheet('Set Sleep Timer', remaining ? 'Stops in about ' + remaining + ' min' : '');
+        [15, 30, 45, 60].forEach(min => {
+          sheetItem('&#9200;', min + ' minutes', () => { api().setSleepTimer(min); closeSheet(); });
+        });
+        sheetItem('&#10005;', 'Off', () => { api().setSleepTimer(0); closeSheet(); });
+      }
+      function openSpeedChooser() {
+        const cur = api() ? api().getSpeed() : 1;
+        openSheet('Playback Speed', '');
+        [0.5, 0.75, 1, 1.25, 1.5, 2].forEach(v => {
+          sheetItem('&#9202;', v + 'x' + (v === 1 ? ' (Normal)' : ''),
+            () => { api().setSpeed(v); syncSpeedLabel(); closeSheet(); }, v === cur);
+        });
+      }
+      function openQueue() {
+        const queue = api() ? api().getQueue() : [];
+        const curIdx = api() ? api().getCurrentIndex() : -1;
+        openSheet('Playing Queue', queue.length + ' tracks');
+        if (!queue.length) {
+          const d = document.createElement('div');
+          d.className = 'wm-sheet-item'; d.textContent = 'No tracks loaded yet.';
+          sheetBody.appendChild(d);
+          return;
+        }
+        queue.forEach((t, i) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'wm-sheet-item wm-queue-item' + (i === curIdx ? ' current' : '');
+          const ic = document.createElement('span'); ic.className = 'wm-ic';
+          ic.textContent = i === curIdx ? '▶' : String(i + 1);
+          const wrap = document.createElement('span');
+          const tt = document.createElement('div'); tt.className = 'wm-q-title'; tt.textContent = t.title;
+          const ta = document.createElement('div'); ta.className = 'wm-q-artist'; ta.textContent = t.creator || '';
+          wrap.appendChild(tt); wrap.appendChild(ta);
+          b.appendChild(ic); b.appendChild(wrap);
+          b.addEventListener('click', () => { api().playIndex(i); closeSheet(); });
+          sheetBody.appendChild(b);
+        });
+        const curEl = sheetBody.querySelector('.wm-queue-item.current');
+        if (curEl) curEl.scrollIntoView({ block: 'center' });
+      }
+
+      function syncSpeedLabel() {
+        document.getElementById('fs-speed').textContent = (api() ? api().getSpeed() : 1) + 'x';
+      }
+      function syncSleepNote() {
+        const remaining = api() ? api().sleepRemainingMin() : 0;
+        document.getElementById('fs-sleep-note').textContent =
+          remaining ? 'Sleep timer: stops in about ' + remaining + ' min' : '';
+      }
+
+      document.addEventListener('wm-open-menu', openMenu);
+      document.addEventListener('wm-sleep-changed', syncSleepNote);
+      document.getElementById('fs-menu').addEventListener('click', openMenu);
+      document.getElementById('fs-queue-open').addEventListener('click', openQueue);
+      document.getElementById('fs-lyrics-open').addEventListener('click', () => setPanel(1));
+      document.getElementById('fs-shuffle').addEventListener('click', () => document.getElementById('shuffle-btn').click());
+      document.getElementById('fs-repeat').addEventListener('click', () => document.getElementById('repeat-btn').click());
+      document.getElementById('fs-fav').addEventListener('click', () => { if (api()) api().toggleFavorite(); });
+      document.getElementById('fs-speed').addEventListener('click', openSpeedChooser);
+      document.getElementById('fs-ab').addEventListener('click', (e) => {
+        if (!api()) return;
+        const st = api().cycleAB();
+        e.currentTarget.classList.toggle('active', st !== 'off');
+        e.currentTarget.textContent = st === 'A' ? 'A→?' : (st === 'AB' ? 'A-B ✓' : 'A↔B');
+      });
+      document.addEventListener('wm-trackchange', () => {
+        const ab = document.getElementById('fs-ab');
+        ab.classList.remove('active'); ab.textContent = 'A↔B';
+        syncSpeedLabel(); syncSleepNote();
+      });
+      syncSpeedLabel();
 
       // Refresh artwork/lyrics whenever the mini player title changes (new track)
       new MutationObserver(() => { activeLyricIdx = -1; syncTrack(); })
