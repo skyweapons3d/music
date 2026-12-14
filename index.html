@@ -3,7 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>World Music — Free Internet Archive Audio Streaming</title>
+  <title>World Music — Free Bangla, Hindi &amp; English Songs | Stream &amp; Download Music, Gojol</title>
+  <meta name="description" content="World Music — ফ্রি গান শুনুন ও ডাউনলোড করুন। Stream and download free music online: Bangla songs, Hindi songs, English songs, gojol (গজল), Arabic and 50+ languages. বাংলা, হিন্দি, ইংরেজি গান ও গজল — no login, screen-off playback." />
+  <meta name="keywords" content="free music download, free songs, stream music online, Bangla songs, বাংলা গান, Hindi songs, English songs, gojol, গজল, mp3 download, free mp3, music player, World Music" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="World Music" />
+  <link rel="canonical" href="https://skyweapons3d.github.io/music/" />
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="World Music" />
+  <meta property="og:title" content="World Music — Free Bangla, Hindi &amp; English Songs, Gojol" />
+  <meta property="og:description" content="ফ্রি গান শুনুন ও ডাউনলোড করুন — stream and download free Bangla, Hindi and English songs and gojol in 50+ languages. No login needed." />
+  <meta property="og:url" content="https://skyweapons3d.github.io/music/" />
+  <meta property="og:locale" content="bn_BD" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="World Music — Free Bangla, Hindi &amp; English Songs, Gojol" />
+  <meta name="twitter:description" content="ফ্রি গান শুনুন ও ডাউনলোড করুন — stream and download free Bangla, Hindi and English songs and gojol in 50+ languages." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "World Music",
+        "url": "https://skyweapons3d.github.io/music/",
+        "description": "Stream and download free music online — Bangla songs, Hindi songs, English songs, gojol and songs in 50+ languages.",
+        "inLanguage": ["bn", "en", "hi"]
+      },
+      {
+        "@type": "MusicPlaylist",
+        "name": "World Music — Free Songs in 50+ Languages",
+        "url": "https://skyweapons3d.github.io/music/",
+        "description": "Free Bangla, Hindi and English songs and gojol to stream and download, plus music in 50+ languages from the Internet Archive free audio collection.",
+        "genre": ["Bangla", "Hindi", "English", "Gojol", "World"]
+      }
+    ]
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1077,8 +1115,8 @@
 
     <div class="content-wrap">
       <section class="library-hero">
-        <h1>Music for every language</h1>
-        <p>Stream and download free audio from the Internet Archive collection.</p>
+        <h1>Free music for every language</h1>
+        <p>Stream and download free Bangla, Hindi and English songs and gojol — বাংলা, হিন্দি ও ইংরেজি গান ও গজল — from the Internet Archive collection, in 50+ languages.</p>
       </section>
 
     <section class="status-bar" aria-live="polite">
@@ -1603,7 +1641,7 @@
           cover.className = 'track-cover';
           cover.setAttribute('aria-hidden', 'true');
           const coverImg = document.createElement('img');
-          coverImg.alt = '';
+          coverImg.alt = track.title ? track.title + ' cover art' : 'Song cover art';
           coverImg.loading = 'lazy';
           coverImg.src = 'https://archive.org/services/img/' + encodeURIComponent(track.identifier);
           coverImg.addEventListener('error', () => { coverImg.remove(); cover.textContent = '♪'; });
